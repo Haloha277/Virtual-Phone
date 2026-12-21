@@ -33,6 +33,7 @@
         <receiver
             android:name=".DuoSpaceAdminReceiver"
             android:description="@string/app_name"
+            android:permission="android.permission.BIND_DEVICE_ADMIN"
             android:exported="true"
             android:label="DuoSpace">
             <meta-data android:name="android.app.device_admin" android:resource="@xml/device_admin" />
