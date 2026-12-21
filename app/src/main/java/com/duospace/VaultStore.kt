@@ -30,6 +30,16 @@ class VaultStore(context: Context) {
     private val magic = byteArrayOf(0x44, 0x53, 0x56, 0x32) // DSV2
     private val bufferSize = 64 * 1024
 
+    init {
+        val files = directory.listFiles().orEmpty()
+        files.filter { it.name.endsWith(".tmp") }.forEach { it.delete() }
+        val metadataIds = files.filter { it.name.endsWith(".meta") }
+            .map { it.name.removeSuffix(".meta") }.toSet()
+        files.filter { it.name.endsWith(".dsv") }
+            .filter { it.name.removeSuffix(".dsv") !in metadataIds }
+            .forEach { it.delete() }
+    }
+
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(alias, null) as? SecretKey)?.let { return it }
