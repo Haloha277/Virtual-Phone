@@ -52,7 +52,7 @@ private val Purple = Color(0xFF9B8CFF)
 private val Muted = Color(0xFF9A9BAD)
 
 class MainActivity : FragmentActivity() {
-    var incomingShareUri by mutableStateOf<Uri?>(null)
+    var incomingShareUris by mutableStateOf<List<Uri>>(emptyList())
         private set
     var incomingShareText by mutableStateOf<String?>(null)
         private set
@@ -64,9 +64,9 @@ class MainActivity : FragmentActivity() {
         captureShareIntent(intent)
         setContent {
             DuoSpaceApp(
-                incomingShareUri = incomingShareUri,
+                incomingShareUris = incomingShareUris,
                 incomingShareText = incomingShareText,
-                onShareHandled = { incomingShareUri = null; incomingShareText = null }
+                onShareHandled = { incomingShareUris = emptyList(); incomingShareText = null }
             )
         }
     }
@@ -79,16 +79,21 @@ class MainActivity : FragmentActivity() {
 
     @Suppress("DEPRECATION")
     private fun captureShareIntent(source: Intent?) {
-        if (source?.action != Intent.ACTION_SEND) return
-        val uri = source.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-            ?: source.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
-        incomingShareUri = uri
+        if (source?.action != Intent.ACTION_SEND && source?.action != Intent.ACTION_SEND_MULTIPLE) return
+        val sharedUris = when (source.action) {
+            Intent.ACTION_SEND_MULTIPLE -> source.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+            else -> listOfNotNull(source.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+        }
+        val clipUris = source.clipData?.let { clip ->
+            (0 until clip.itemCount).mapNotNull { index -> clip.getItemAt(index).uri }
+        }.orEmpty()
+        incomingShareUris = (sharedUris + clipUris).distinct().take(50)
         incomingShareText = source.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.take(100_000)
     }
 }
 
 @Composable
-private fun DuoSpaceApp(incomingShareUri: Uri?, incomingShareText: String?, onShareHandled: () -> Unit) {
+private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?, onShareHandled: () -> Unit) {
     val context = LocalContext.current
     val store = remember { EncryptedPrivateSpaceRepository(context) }
     val preferences = remember { context.getSharedPreferences("duospace_preferences", android.content.Context.MODE_PRIVATE) }
@@ -251,32 +256,49 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, incomingShareText: String?, onSh
                     properties = DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn)
                 )
             }
-            if (incomingShareUri != null || !incomingShareText.isNullOrBlank()) {
+            if (incomingShareUris.isNotEmpty() || !incomingShareText.isNullOrBlank()) {
+                val sharedFileCount = incomingShareUris.size
                 AlertDialog(
                     onDismissRequest = onShareHandled,
                     title = { Text("Bring into Private Space?") },
-                    text = { Text(if (incomingShareUri != null) "A file was shared with DuoSpace. It will be copied into encrypted storage; the original stays in the source app." else "Shared text will be saved as an encrypted private note.") },
+                    text = {
+                        Text(
+                            when {
+                                sharedFileCount > 1 -> "$sharedFileCount files were shared with DuoSpace. They will be copied into encrypted storage; originals stay in their source app."
+                                sharedFileCount == 1 -> "A file was shared with DuoSpace. It will be copied into encrypted storage; the original stays in the source app."
+                                else -> "Shared text will be saved as an encrypted private note."
+                            }
+                        )
+                    },
                     confirmButton = {
                         TextButton(onClick = {
-                            val uri = incomingShareUri
+                            val uris = incomingShareUris
                             val sharedText = incomingShareText
-                            if (uri != null || !sharedText.isNullOrBlank()) scope.launch {
+                            if (uris.isNotEmpty() || !sharedText.isNullOrBlank()) scope.launch {
                                 runCatching {
-                                    withContext(Dispatchers.IO) {
-                                        if (uri != null) {
-                                            val name = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                                                val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                                                if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else "shared-file"
-                                            } ?: "shared-file"
-                                            val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
-                                            val input = context.contentResolver.openInputStream(uri) ?: error("Cannot read shared file")
-                                            store.importFile(name, input, mime)
+                                    val importedCount = withContext(Dispatchers.IO) {
+                                        if (uris.isNotEmpty()) {
+                                            uris.forEach { uri ->
+                                                val name = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                                                    val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                                                    if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else "shared-file"
+                                                } ?: "shared-file"
+                                                val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                                                val input = context.contentResolver.openInputStream(uri) ?: error("Cannot read $name")
+                                                store.importFile(name, input, mime)
+                                            }
+                                            uris.size
                                         } else {
                                             store.importFile("Shared note.note", java.io.ByteArrayInputStream(sharedText!!.toByteArray(Charsets.UTF_8)), "text/plain")
+                                            0
                                         }
                                     }
                                     entries = withContext(Dispatchers.IO) { store.items() }
-                                    message = if (uri != null) "Shared file encrypted inside your private space" else "Shared text saved as an encrypted private note"
+                                    message = when {
+                                        importedCount > 1 -> "$importedCount shared files encrypted inside your private space"
+                                        importedCount == 1 -> "Shared file encrypted inside your private space"
+                                        else -> "Shared text saved as an encrypted private note"
+                                    }
                                     if (notificationsEnabled) PrivateNotifications.post(context, "Shared content was securely added.")
                                 }.onFailure { message = it.message ?: "Could not import shared content" }
                                 onShareHandled()
@@ -623,7 +645,7 @@ private fun SettingsScreen(modifier: Modifier, notificationsEnabled: Boolean, on
             Switch(checked = notificationsEnabled, onCheckedChange = onNotificationsToggle)
         }
         Spacer(Modifier.height(16.dp))
-        Text("DuoSpace 0.2.0", color = Muted, fontSize = 12.sp)
+        Text("DuoSpace 0.3.0", color = Muted, fontSize = 12.sp)
         Text("A private companion space for Android.", color = Muted, fontSize = 12.sp)
     }
 }
