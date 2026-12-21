@@ -291,7 +291,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                             scope.launch {
                                 runCatching {
                                     withContext(Dispatchers.IO) {
-                                        store.add("$title.note", body.toByteArray(Charsets.UTF_8), "text/plain")
+                                        store.add("$title.note", java.io.ByteArrayInputStream(body.toByteArray(Charsets.UTF_8)), "text/plain")
                                     }
                                     entries = withContext(Dispatchers.IO) { store.list() }
                                     message = "Secure note saved"
