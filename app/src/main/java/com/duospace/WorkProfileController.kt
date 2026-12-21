@@ -26,7 +26,13 @@ class WorkProfileController(private val context: Context) {
 
     fun isProfileProvisioningAllowed(): Boolean =
         isSupported() && !isProfileOwner() &&
-            !users.hasUserRestriction(UserManager.DISALLOW_ADD_MANAGED_PROFILE)
+            !users.hasUserRestriction(UserManager.DISALLOW_ADD_MANAGED_PROFILE) &&
+            runCatching { policy.isProvisioningAllowed(DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE) }.getOrDefault(false)
+
+    /** Android limits installExistingPackage to eligible affiliated managed profiles. */
+    fun canInstallExistingPackages(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && isProfileOwner() &&
+            runCatching { policy.isAffiliatedUser }.getOrDefault(false)
 
     fun provisioningIntent(): Intent {
         check(isProfileProvisioningAllowed()) { "Managed Profile provisioning is unavailable on this device" }
@@ -42,6 +48,9 @@ class WorkProfileController(private val context: Context) {
             "Invalid package name"
         }
         check(isProfileOwner()) { "DuoSpace must be the Work Profile owner first" }
+        check(canInstallExistingPackages()) {
+            "Android does not allow installing existing packages from this profile. Install the app separately inside the Work Profile instead."
+        }
         return policy.installExistingPackage(admin, packageName)
     }
 
