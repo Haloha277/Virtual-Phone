@@ -121,6 +121,9 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
                 unlocked = false
                 previewNote = null
             }
+            if (event == Lifecycle.Event.ON_RESUME) {
+                profileOwner = profileController.isProfileOwner()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
