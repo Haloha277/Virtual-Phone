@@ -104,6 +104,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
     }
     var selectedTab by remember { mutableStateOf(0) }
     var pendingExportId by remember { mutableStateOf<String?>(null) }
+    var previewNote by remember { mutableStateOf<Pair<String, String>?>(null) }
     val vpnController = remember { WireGuardController(context) }
     val scope = rememberCoroutineScope()
     var vpnConfigured by remember { mutableStateOf(false) }
@@ -221,6 +222,15 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                 message = message
             )
         } else {
+            if (previewNote != null) {
+                AlertDialog(
+                    onDismissRequest = { previewNote = null },
+                    title = { Text(previewNote!!.first) },
+                    text = { Text(previewNote!!.second) },
+                    confirmButton = { TextButton(onClick = { previewNote = null }) { Text("Close") } },
+                    properties = DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn)
+                )
+            }
             if (incomingShareUri != null) {
                 AlertDialog(
                     onDismissRequest = onShareHandled,
@@ -295,12 +305,20 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                                 entries = withContext(Dispatchers.IO) { store.list() }
                             }
                         },
-                        onOpen = { id ->
-                            runCatching {
-                                val name = entries.first { it.id == id }.name
-                                pendingExportId = id
-                                exportLauncher.launch(name)
-                            }.onFailure { message = it.message }
+                        onOpen = { entry ->
+                            if (entry.mimeType == "text/plain" && entry.name.endsWith(".note")) {
+                                scope.launch {
+                                    runCatching {
+                                        val noteText = withContext(Dispatchers.IO) {
+                                            store.read(entry.id).toString(Charsets.UTF_8)
+                                        }
+                                        previewNote = entry.name.removeSuffix(".note") to noteText
+                                    }.onFailure { message = it.message ?: "Could not open note" }
+                                }
+                            } else {
+                                pendingExportId = entry.id
+                                exportLauncher.launch(entry.name)
+                            }
                         })
                     2 -> VpnScreen(
                         Modifier.padding(padding),
@@ -441,7 +459,7 @@ private fun VaultScreen(
     onImport: () -> Unit,
     onCreateNote: (String, String) -> Unit,
     onDelete: (String) -> Unit,
-    onOpen: (String) -> Unit
+    onOpen: (VaultEntry) -> Unit
 ) {
     var showNoteDialog by remember { mutableStateOf(false) }
     var noteTitle by remember { mutableStateOf("") }
@@ -497,7 +515,7 @@ private fun VaultScreen(
             } else LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 items(visibleEntries, key = { it.id }) { entry ->
                     Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp))
-                        .clickable { onOpen(entry.id) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        .clickable { onOpen(entry) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.InsertDriveFile, null, tint = Purple)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
