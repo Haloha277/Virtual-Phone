@@ -12,9 +12,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -232,7 +235,11 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                 AlertDialog(
                     onDismissRequest = { previewNote = null },
                     title = { Text(previewNote!!.first) },
-                    text = { Text(previewNote!!.second) },
+                    text = {
+                        Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                            Text(previewNote!!.second)
+                        }
+                    },
                     confirmButton = { TextButton(onClick = { previewNote = null }) { Text("Close") } },
                     properties = DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn)
                 )
@@ -361,7 +368,8 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
 
 @Composable
 private fun LockScreen(onUnlock: () -> Unit, message: String?) {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF25213D), Ink)))) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+        .background(Brush.verticalGradient(listOf(Color(0xFF25213D), Ink)))) {
         Column(
             Modifier.align(Alignment.Center).padding(30.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -448,7 +456,7 @@ private fun HomeScreen(count: Int, modifier: Modifier, onVault: () -> Unit, onVp
 @Composable
 private fun HomeTile(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
                      modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.height(116.dp).background(Panel, RoundedCornerShape(20.dp))
+    Column(modifier.animateContentSize().height(116.dp).background(Panel, RoundedCornerShape(20.dp))
         .clickable(onClick = onClick).padding(15.dp), verticalArrangement = Arrangement.SpaceBetween) {
         Icon(icon, null, tint = Purple, modifier = Modifier.size(24.dp))
         Column {
@@ -520,7 +528,7 @@ private fun VaultScreen(
                 }
             } else LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 items(visibleEntries, key = { it.id }) { entry ->
-                    Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp))
+                    Row(Modifier.fillMaxWidth().animateContentSize().background(Panel, RoundedCornerShape(16.dp))
                         .clickable { onOpen(entry) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.InsertDriveFile, null, tint = Purple)
                         Spacer(Modifier.width(12.dp))
