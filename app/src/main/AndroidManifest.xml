@@ -32,7 +32,7 @@
         </activity>
         <receiver
             android:name=".DuoSpaceAdminReceiver"
-            android:description="@string/app_name"
+            android:description="@string/device_admin_description"
             android:permission="android.permission.BIND_DEVICE_ADMIN"
             android:exported="true"
             android:label="DuoSpace">
