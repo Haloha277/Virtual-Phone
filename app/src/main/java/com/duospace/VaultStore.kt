@@ -134,14 +134,15 @@ class VaultStore(context: Context) {
         return CipherInputStream(raw, cipher)
     }
 
-    fun read(id: String): ByteArray {
-        openInputStream(id).use { encrypted ->
-            val plain = DataInputStream(encrypted)
-            val name = plain.readUTF()
-            require(name.isNotBlank()) { "Invalid vault metadata" }
-            return plain.readBytes()
-        }
+    fun openContentInputStream(id: String): InputStream {
+        val plain = DataInputStream(openInputStream(id))
+        val storedName = plain.readUTF()
+        require(storedName.isNotBlank()) { "Invalid vault metadata" }
+        return plain
     }
+
+    fun read(id: String): ByteArray =
+        openContentInputStream(id).use { it.readBytes() }
 
     @Synchronized
     fun delete(id: String) {
