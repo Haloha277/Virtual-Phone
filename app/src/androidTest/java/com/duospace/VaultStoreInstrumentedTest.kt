@@ -89,4 +89,33 @@ class VaultStoreInstrumentedTest {
             store.delete(id)
         }
     }
+    @Test
+    fun encryptedBackupRestoresAcrossVaultInstances() {
+        val store = VaultStore(context)
+        val original = "portable backup payload".toByteArray()
+        val id = store.add("backup-source.txt", original)
+        val backup = java.io.ByteArrayOutputStream()
+        try {
+            store.exportEncryptedBackup(backup, "correct horse battery".toCharArray())
+            val restored = store.restoreEncryptedBackup(ByteArrayInputStream(backup.toByteArray()), "correct horse battery".toCharArray())
+            assertTrue(restored >= 1)
+            val restoredEntry = store.list().first { it.id != id && it.name == "backup-source.txt" }
+            assertArrayEquals(original, store.read(restoredEntry.id))
+            store.delete(restoredEntry.id)
+        } finally { store.delete(id) }
+    }
+
+    @Test
+    fun encryptedBackupRejectsWrongPassphrase() {
+        val store = VaultStore(context)
+        val id = store.add("backup-protected.txt", "secret backup".toByteArray())
+        val backup = java.io.ByteArrayOutputStream()
+        try {
+            store.exportEncryptedBackup(backup, "correct horse battery".toCharArray())
+            assertThrows(Exception::class.java) {
+                store.restoreEncryptedBackup(ByteArrayInputStream(backup.toByteArray()), "incorrect passphrase".toCharArray())
+            }
+        } finally { store.delete(id) }
+    }
+
 }
