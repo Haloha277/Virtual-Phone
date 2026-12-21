@@ -22,7 +22,7 @@ class WireGuardController(context: Context) {
     fun loadConfiguration(bytes: ByteArray) {
         require(bytes.isNotEmpty()) { "Configuration file is empty" }
         val text = bytes.toString(Charsets.UTF_8)
-        validatePrivateNetworkRoutes(text)
+        validateAllowedRoutes(text)
         config = Config.parse(ByteArrayInputStream(bytes))
     }
 
@@ -36,7 +36,7 @@ class WireGuardController(context: Context) {
     }
 
     companion object {
-        internal fun validatePrivateNetworkRoutes(configText: String) {
+        internal fun validateAllowedRoutes(configText: String) {
             var inPeer = false
             var routeCount = 0
 
@@ -49,48 +49,31 @@ class WireGuardController(context: Context) {
                     val routes = line.substringAfter('=').split(',')
                     require(routes.isNotEmpty()) { "Peer has no allowed routes" }
                     routes.forEach { route ->
-                        require(isPrivateNetworkCidr(route.trim())) {
-                            "Only private-network routes are supported. Internet-wide or public routes are not allowed."
+                        require(isValidCidr(route.trim())) {
+                            "Invalid WireGuard AllowedIPs route: $route"
                         }
                         routeCount++
                     }
                 }
             }
-            require(routeCount > 0) { "Configuration must contain a private-network AllowedIPs route" }
+            require(routeCount > 0) { "Configuration must contain at least one AllowedIPs route" }
         }
 
-        private fun isPrivateNetworkCidr(value: String): Boolean {
-            val addressPart = value.substringBefore('/', "")
-            val prefixPart = value.substringAfter('/', "")
-            if (addressPart.isBlank() || prefixPart.isBlank()) return false
-            if (addressPart.contains(':')) {
+        private fun isValidCidr(value: String): Boolean {
+            val slash = value.lastIndexOf('/')
+            if (slash <= 0 || slash == value.lastIndex) return false
+            val addressPart = value.substring(0, slash).trim()
+            val prefix = value.substring(slash + 1).trim().toIntOrNull() ?: return false
+            if (addressPart.isBlank()) return false
+
+            val isIpv6 = addressPart.contains(':')
+            if (isIpv6) {
                 if (!addressPart.matches(Regex("[0-9a-fA-F:.]+"))) return false
             } else if (!addressPart.matches(Regex("[0-9.]+"))) return false
 
             val address = runCatching { InetAddress.getByName(addressPart).address }.getOrNull() ?: return false
-            val prefix = prefixPart.toIntOrNull() ?: return false
-
-            if (address.size == 4) {
-                if (prefix !in 1..32) return false
-                val ip = ((address[0].toLong() and 0xff) shl 24) or
-                    ((address[1].toLong() and 0xff) shl 16) or
-                    ((address[2].toLong() and 0xff) shl 8) or
-                    (address[3].toLong() and 0xff)
-                val mask = (0xffffffffL shl (32 - prefix)) and 0xffffffffL
-                val start = ip and mask
-                val end = start or (0xffffffffL xor mask)
-                val privateRanges = listOf(
-                    0x0A000000L to 0x0AFFFFFFL,
-                    0xAC100000L to 0xAC1FFFFFL,
-                    0xC0A80000L to 0xC0A8FFFFL
-                )
-                return privateRanges.any { start >= it.first && end <= it.second }
-            }
-
-            if (address.size == 16) {
-                return prefix in 7..128 && (address[0].toInt() and 0xfe) == 0xfc
-            }
-            return false
+            return if (isIpv6) address.size == 16 && prefix in 0..128
+                else address.size == 4 && prefix in 0..32
         }
     }
 }
