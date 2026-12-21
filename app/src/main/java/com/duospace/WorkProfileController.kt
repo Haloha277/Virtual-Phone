@@ -44,7 +44,4 @@ class WorkProfileController(private val context: Context) {
         return policy.installExistingPackage(admin, packageName)
     }
 
-    fun profileLabel(): String? =
-        if (isProfileOwner()) runCatching { policy.getProfileOwnerNameAsUser(android.os.Process.myUserHandle().hashCode()) }.getOrNull()
-        else null
 }
