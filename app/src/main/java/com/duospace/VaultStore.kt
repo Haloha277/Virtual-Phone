@@ -80,6 +80,7 @@ class VaultStore(context: Context) {
                     }
                 }
             }
+            require(total > 0) { "File is empty" }
             writeMetadata(metaTemp, id, displayName, mimeType, total)
             check(contentTemp.renameTo(contentFile)) { "Could not finalize encrypted file" }
             check(metaTemp.renameTo(metaFile)) { "Could not finalize encrypted metadata" }
@@ -184,8 +185,11 @@ class VaultStore(context: Context) {
         require(id.endsWith(".vault") && !id.contains('/') && !id.contains('\\')) { "Invalid item" }
         val data = File(directory, id).readBytes()
         require(data.size > 12) { "Invalid encrypted file" }
+        val oldKey = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            .getKey("duospace.vault.aes", null) as? SecretKey
+            ?: error("Legacy vault key is unavailable")
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, data.copyOfRange(0, 12)))
+        cipher.init(Cipher.DECRYPT_MODE, oldKey, GCMParameterSpec(128, data.copyOfRange(0, 12)))
         return cipher.doFinal(data.copyOfRange(12, data.size))
     }
 
