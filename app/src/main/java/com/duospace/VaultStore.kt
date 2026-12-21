@@ -215,8 +215,8 @@ class VaultStore(context: Context) {
         }
         val iterations = header.readInt()
         require(iterations in 200_000..600_000) { "Unsupported backup key parameters" }
-        val salt = ByteArray(16).also(header::readFully)
-        val iv = ByteArray(12).also(header::readFully)
+        val salt = ByteArray(16).also { header.readFully(it) }
+        val iv = ByteArray(12).also { header.readFully(it) }
         val key = deriveBackupKey(passphrase, salt, iterations)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
@@ -235,8 +235,8 @@ class VaultStore(context: Context) {
                 }
                 val limited = NonClosingLimitedInputStream(decrypted, size)
                 val id = add(name, limited, mime)
-                require(limited.remaining == 0L) { "Truncated backup entry" }
                 created += id
+                require(limited.remaining == 0L) { "Truncated backup entry" }
             }
             // Force GCM tag verification by reading through the authenticated end.
             require(decrypted.read() == -1) { "Unexpected backup data" }
