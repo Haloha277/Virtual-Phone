@@ -97,17 +97,20 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
     }
     var entries by remember { mutableStateOf(store.items()) }
     var unlocked by remember { mutableStateOf(false) }
+    var previewNote by remember { mutableStateOf<Pair<String, String>?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) unlocked = false
+            if (event == Lifecycle.Event.ON_STOP) {
+                unlocked = false
+                previewNote = null
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var selectedTab by remember { mutableStateOf(0) }
     var pendingExportId by remember { mutableStateOf<String?>(null) }
-    var previewNote by remember { mutableStateOf<Pair<String, String>?>(null) }
     val vpnController = remember { WireGuardController(context) }
     val scope = rememberCoroutineScope()
     var vpnConfigured by remember { mutableStateOf(false) }
@@ -357,7 +360,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                                 preferences.edit().putBoolean("private_notifications", enabled).apply()
                             }
                         },
-                        onLock = { unlocked = false }
+                        onLock = { previewNote = null; unlocked = false }
                     )
                     }
                 }
