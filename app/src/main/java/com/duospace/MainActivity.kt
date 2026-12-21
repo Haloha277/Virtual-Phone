@@ -273,8 +273,22 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                 AnimatedContent(targetState = selectedTab, label = "main-navigation") { tab ->
                     when (tab) {
                     0 -> HomeScreen(entries.size, Modifier.padding(padding), onVault = { selectedTab = 1 }, onVpn = { selectedTab = 2 })
-                    1 -> VaultScreen(entries, Modifier.padding(padding),
+                    1 -> VaultScreen(
+                        entries,
+                        Modifier.padding(padding),
                         onImport = { picker.launch(arrayOf("*/*")) },
+                        onCreateNote = { title, body ->
+                            scope.launch {
+                                runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        store.add("$title.note", body.toByteArray(Charsets.UTF_8), "text/plain")
+                                    }
+                                    entries = withContext(Dispatchers.IO) { store.list() }
+                                    message = "Secure note saved"
+                                    if (notificationsEnabled) PrivateNotifications.post(context, "A private note was saved.")
+                                }.onFailure { message = it.message ?: "Could not save note" }
+                            }
+                        },
                         onDelete = { id ->
                             scope.launch {
                                 withContext(Dispatchers.IO) { store.delete(id) }
@@ -421,20 +435,51 @@ private fun HomeTile(title: String, subtitle: String, icon: androidx.compose.ui.
 }
 
 @Composable
-private fun VaultScreen(entries: List<VaultEntry>, modifier: Modifier,
-                        onImport: () -> Unit, onDelete: (String) -> Unit, onOpen: (String) -> Unit) {
+private fun VaultScreen(
+    entries: List<VaultEntry>,
+    modifier: Modifier,
+    onImport: () -> Unit,
+    onCreateNote: (String, String) -> Unit,
+    onDelete: (String) -> Unit,
+    onOpen: (String) -> Unit
+) {
+    var showNoteDialog by remember { mutableStateOf(false) }
+    var noteTitle by remember { mutableStateOf("") }
+    var noteBody by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf("") }
+    val visibleEntries = entries.filter { it.name.contains(searchQuery, ignoreCase = true) }
     Column(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(20.dp))
         Text("Private vault", fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text("Encrypted files stored only inside DuoSpace", color = Muted, fontSize = 13.sp)
         Spacer(Modifier.height(20.dp))
-        Button(onClick = onImport, modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(16.dp)) {
-            Icon(Icons.Rounded.Add, null)
-            Spacer(Modifier.width(8.dp))
-            Text("Import files")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = onImport, modifier = Modifier.weight(1f).height(50.dp),
+                shape = RoundedCornerShape(15.dp)) {
+                Icon(Icons.Rounded.FileOpen, null)
+                Spacer(Modifier.width(6.dp))
+                Text("Import")
+            }
+            OutlinedButton(onClick = { showNoteDialog = true },
+                modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(15.dp)) {
+                Icon(Icons.Rounded.NoteAdd, null)
+                Spacer(Modifier.width(6.dp))
+                Text("New note")
+            }
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(14.dp))
+        if (entries.isNotEmpty()) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("Search private files") },
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                shape = RoundedCornerShape(15.dp)
+            )
+            Spacer(Modifier.height(12.dp))
+        }
         if (entries.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -445,8 +490,12 @@ private fun VaultScreen(entries: List<VaultEntry>, modifier: Modifier,
                 }
             }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                items(entries, key = { it.id }) { entry ->
+            if (visibleEntries.isEmpty()) {
+                Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
+                    Text("No matching private files", color = Muted)
+                }
+            } else LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                items(visibleEntries, key = { it.id }) { entry ->
                     Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp))
                         .clickable { onOpen(entry.id) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.InsertDriveFile, null, tint = Purple)
@@ -462,6 +511,43 @@ private fun VaultScreen(entries: List<VaultEntry>, modifier: Modifier,
                 }
             }
         }
+    }
+    if (showNoteDialog) {
+        AlertDialog(
+            onDismissRequest = { showNoteDialog = false },
+            title = { Text("New secure note") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = noteTitle,
+                        onValueChange = { noteTitle = it.take(80) },
+                        label = { Text("Note title") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = noteBody,
+                        onValueChange = { noteBody = it.take(20000) },
+                        label = { Text("Private note") },
+                        minLines = 4,
+                        maxLines = 8
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = noteTitle.isNotBlank() && noteBody.isNotBlank(),
+                    onClick = {
+                        onCreateNote(noteTitle.trim(), noteBody)
+                        noteTitle = ""
+                        noteBody = ""
+                        showNoteDialog = false
+                    }
+                ) { Text("Save encrypted") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNoteDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 
