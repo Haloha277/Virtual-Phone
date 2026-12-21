@@ -1,5 +1,6 @@
 package com.duospace
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.net.VpnService
@@ -83,6 +84,13 @@ class MainActivity : FragmentActivity() {
 private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
     val context = LocalContext.current
     val store = remember { VaultStore(context) }
+    val preferences = remember { context.getSharedPreferences("duospace_preferences", android.content.Context.MODE_PRIVATE) }
+    var notificationsEnabled by remember { mutableStateOf(preferences.getBoolean("private_notifications", false)) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationsEnabled = granted
+        preferences.edit().putBoolean("private_notifications", granted).apply()
+        if (!granted) message = "Notification permission was not granted"
+    }
     var entries by remember { mutableStateOf(store.list()) }
     var unlocked by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -169,6 +177,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                 }
                 entries = withContext(Dispatchers.IO) { store.list() }
                 message = "File encrypted and added to your space"
+                if (notificationsEnabled) PrivateNotifications.post(context, "A file was securely added to your private space.")
             }.onFailure { message = it.message ?: "Import failed" }
         }
     }
@@ -233,6 +242,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                                     }
                                     entries = withContext(Dispatchers.IO) { store.list() }
                                     message = "Shared file encrypted inside your private space"
+                                    if (notificationsEnabled) PrivateNotifications.post(context, "A shared file was securely added.")
                                 }.onFailure { message = it.message ?: "Could not import shared file" }
                                 onShareHandled()
                             }
@@ -291,7 +301,19 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                         },
                         onDisconnect = { disconnectVpn() }
                     )
-                    else -> SettingsScreen(Modifier.padding(padding), onLock = { unlocked = false })
+                    else -> SettingsScreen(
+                        Modifier.padding(padding),
+                        notificationsEnabled = notificationsEnabled,
+                        onNotificationsToggle = { enabled ->
+                            if (enabled && android.os.Build.VERSION.SDK_INT >= 33) {
+                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                notificationsEnabled = enabled
+                                preferences.edit().putBoolean("private_notifications", enabled).apply()
+                            }
+                        },
+                        onLock = { unlocked = false }
+                    )
                     }
                 }
             }
@@ -444,7 +466,7 @@ private fun VaultScreen(entries: List<VaultEntry>, modifier: Modifier,
 }
 
 @Composable
-private fun SettingsScreen(modifier: Modifier, onLock: () -> Unit) {
+private fun SettingsScreen(modifier: Modifier, notificationsEnabled: Boolean, onNotificationsToggle: (Boolean) -> Unit, onLock: () -> Unit) {
     Column(modifier.fillMaxSize().padding(22.dp)) {
         Spacer(Modifier.height(20.dp))
         Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.Bold)
@@ -459,8 +481,19 @@ private fun SettingsScreen(modifier: Modifier, onLock: () -> Unit) {
             }
             Icon(Icons.Rounded.ChevronRight, null, tint = Muted)
         }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Private notifications", fontWeight = FontWeight.Medium)
+                Text("Generic alerts only; file names and contents stay hidden", color = Muted, fontSize = 12.sp)
+            }
+            Switch(checked = notificationsEnabled, onCheckedChange = onNotificationsToggle)
+        }
         Spacer(Modifier.height(16.dp))
-        Text("DuoSpace 0.1.0", color = Muted, fontSize = 12.sp)
+        Text("DuoSpace 0.2.0", color = Muted, fontSize = 12.sp)
         Text("A private companion space for Android.", color = Muted, fontSize = 12.sp)
     }
 }
