@@ -7,10 +7,10 @@ A native Android private-space companion built with Kotlin and Jetpack Compose.
 - Encrypted file vault using streaming AES-256-GCM encryption backed by Android Keystore; file names and MIME metadata are encrypted separately.
 - Secure notes stored in the same encrypted vault, with protected in-app reading.
 - Search, import, export, and delete for private files.
-- Android share-sheet bridge: share a file or text from another app to DuoSpace, confirm the import, and store an encrypted copy or private note. Export uses Android's document picker.
+- Android share-sheet bridge: share one or multiple files, or text, from another app to DuoSpace; confirm the import and store encrypted copies or a private note. Export uses Android's document picker.
 - Opt-in generic notifications that never reveal private file names or contents.
 - Screenshot / recent-app preview protection and explicit backup / device-transfer exclusions.
-- WireGuard private-network client, with Android's VPN consent flow and strict private-route policy.
+- WireGuard VPN client with Android's VPN consent flow, standard split-tunnel and full-tunnel routing.
 - Responsive Jetpack Compose UI with animated navigation and micro-interaction feedback.
 
 ## Private Space model
@@ -23,7 +23,7 @@ DuoSpace includes a **WireGuard VPN client**, not a VPN service or VPN server. I
 A normal third-party app cannot create a second Android user/profile, install arbitrary APKs into an isolated OS, hide or clone other apps, or intercept all host notifications without privileged/system APIs. Those capabilities require OS/OEM integration. DuoSpace instead provides a genuine app-private encrypted data area and explicit, user-approved bridges.
 
 ## Build
-Open the project in Android Studio (Hedgehog or newer) and let Gradle sync. With Gradle 8.9 and JDK 17 installed, run:
+Open the project in Android Studio (Hedgehog or newer) and let Gradle sync. With Gradle 8.11 and JDK 17 installed, run:
 
 ```bash
 gradle assembleDebug
