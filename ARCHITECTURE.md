@@ -10,7 +10,7 @@ DuoSpace is one private area inside the installed Android app. It does not creat
 - **Domain contract:** `PrivateSpaceRepository` exposes list, import, read, stream, and delete operations without exposing filesystem details to UI.
 - **Data implementation:** `EncryptedPrivateSpaceRepository` adapts the domain contract to `VaultStore`.
 - **Platform security:** Android Keystore, AES-GCM, biometric/device credential prompt, FLAG_SECURE, app-private internal storage, Android backup exclusions.
-- **Platform bridges:** Android Storage Access Framework for import/export; ACTION_SEND for inbound share; NotificationManager for opt-in generic alerts; Android VpnService + WireGuard userspace engine for authorized private-network routes.
+- **Platform bridges:** Android Storage Access Framework for import/export; ACTION_SEND for inbound share; NotificationManager for opt-in generic alerts; Android VpnService + WireGuard userspace engine for standard split-tunnel and full-tunnel routes.
 
 ## Storage format
 
