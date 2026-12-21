@@ -136,6 +136,7 @@ class VaultStore(context: Context) {
     }
 
     fun openContentInputStream(id: String): InputStream {
+        if (id.endsWith(".vault")) return ByteArrayInputStream(readLegacy(id))
         val plain = DataInputStream(openInputStream(id))
         val storedName = plain.readUTF()
         require(storedName.isNotBlank()) { "Invalid vault metadata" }
