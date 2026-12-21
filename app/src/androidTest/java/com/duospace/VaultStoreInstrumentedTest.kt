@@ -42,6 +42,10 @@ class VaultStoreInstrumentedTest {
             val entry = store.list().first { it.id == id }
             assertEquals("private-photo.bin", entry.name)
             assertEquals(original.size.toLong(), entry.bytes)
+            val rawContent = File(context.filesDir, "vault/$id.dsv").readBytes()
+            val rawMetadata = File(context.filesDir, "vault/$id.meta").readBytes()
+            assertFalse(String(rawContent, Charsets.ISO_8859_1).contains("private-photo.bin"))
+            assertFalse(String(rawMetadata, Charsets.ISO_8859_1).contains("private-photo.bin"))
             assertArrayEquals(original, store.openContentInputStream(id).use { it.readBytes() })
         } finally {
             store.delete(id)
