@@ -3,9 +3,11 @@ package com.duospace
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.UUID
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -28,7 +30,22 @@ class VaultStoreInstrumentedTest {
         } finally {
             store.delete(id)
         }
-        assertFalse(File(context.filesDir, "vault/$id").exists())
+        assertFalse(File(context.filesDir, "vault/$id.dsv").exists())
+    }
+
+    @Test
+    fun streamingImportPreservesContentAndEncryptedMetadata() {
+        val store = VaultStore(context)
+        val original = ByteArray(2 * 1024 * 1024) { (it % 251).toByte() }
+        val id = store.add("private-photo.bin", ByteArrayInputStream(original), "application/octet-stream")
+        try {
+            val entry = store.list().first { it.id == id }
+            assertEquals("private-photo.bin", entry.name)
+            assertEquals(original.size.toLong(), entry.bytes)
+            assertArrayEquals(original, store.openContentInputStream(id).use { it.readBytes() })
+        } finally {
+            store.delete(id)
+        }
     }
 
     @Test
@@ -43,12 +60,27 @@ class VaultStoreInstrumentedTest {
     fun modifiedCiphertextFailsAuthentication() {
         val store = VaultStore(context)
         val id = store.add("tamper-test.txt", "authenticated".toByteArray())
-        val file = File(context.filesDir, "vault/$id")
+        val file = File(context.filesDir, "vault/$id.dsv")
         try {
             val encrypted = file.readBytes()
             encrypted[encrypted.lastIndex] = (encrypted.last().toInt() xor 1).toByte()
             file.writeBytes(encrypted)
             assertThrows(Exception::class.java) { store.read(id) }
+        } finally {
+            store.delete(id)
+        }
+    }
+
+    @Test
+    fun metadataIsAuthenticated() {
+        val store = VaultStore(context)
+        val id = store.add("private.txt", "secret".toByteArray())
+        val metadata = File(context.filesDir, "vault/$id.meta")
+        try {
+            val bytes = metadata.readBytes()
+            bytes[bytes.lastIndex] = (bytes.last().toInt() xor 1).toByte()
+            metadata.writeBytes(bytes)
+            assertFalse(store.list().any { it.id == id })
         } finally {
             store.delete(id)
         }
