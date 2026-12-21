@@ -8,7 +8,7 @@ DuoSpace stores imported vault files in the app's private internal storage. Vaul
 WireGuard configuration files are parsed in memory for the active app session. The current implementation does not persist the imported VPN profile; import it again after restarting DuoSpace.
 
 ## Network connections
-DuoSpace does not operate its own VPN server. If you connect to a WireGuard endpoint, your device's VPN traffic is routed through that endpoint according to the imported profile. The operator of that endpoint may be able to observe traffic leaving the server. Use only a server you trust and are authorized to access.
+DuoSpace does not operate its own VPN server. DuoSpace accepts only private-network routes in the imported WireGuard profile and rejects public/default routes. The feature is intended for secure access to a private network you control or are authorized to access. The operator of that endpoint may be able to observe traffic reaching the server.
 
 ## Data collection
 The current app code does not include analytics, advertising SDKs, or an account system. Android and Google Play services may still collect device or diagnostic data under their own settings and policies.
