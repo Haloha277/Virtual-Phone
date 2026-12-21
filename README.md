@@ -1,47 +1,45 @@
-# DuoSpace
+# DuoSpace 1.0.0
 
 A native Android private-space companion built with Kotlin and Jetpack Compose.
 
-## Current features
-- Private Space-style entry flow with device credential / biometric unlock and automatic lock when the app leaves the foreground.
-- Encrypted file vault using streaming AES-256-GCM encryption backed by Android Keystore; file names and MIME metadata are encrypted separately.
-- Secure notes stored in the same encrypted vault, with protected in-app reading.
-- Search, import, export, and delete for private files.
-- Android share-sheet bridge: share one or multiple files, or text, from another app to DuoSpace; confirm the import and store encrypted copies or a private note. Export uses Android's document picker.
-- Opt-in generic notifications that never reveal private file names or contents.
-- Screenshot / recent-app preview protection and explicit backup / device-transfer exclusions.
-- WireGuard VPN client with Android's VPN consent flow, standard split-tunnel and full-tunnel routing.
-- Responsive Jetpack Compose UI with animated navigation and micro-interaction feedback.
+## Current release scope
+- Device credential / biometric unlock with app lifecycle locking.
+- AES-256-GCM encrypted vault backed by Android Keystore, including encrypted names and MIME metadata.
+- Secure notes, file search, import, export, delete, and Android share-sheet import for one or multiple files.
+- Portable encrypted vault backup and restore. Backup encryption uses PBKDF2-HMAC-SHA256 (310,000 iterations) to derive an AES-256-GCM key from a user passphrase. The archive can be restored on another installation; the local Keystore key is not exported.
+- Dedicated DuoSpace App Settings for security, Work Profile setup, backup/restore, notifications, and diagnostics.
+- Initial Android Managed Profile / Work Profile DPC provisioning components and profile-owner detection.
+- WireGuard VPN client with Android consent flow, split/full tunnel configuration support.
+- Generic opt-in notifications, screenshot/recents protection, and Android backup exclusions.
+- Jetpack Compose dark UI with responsive layouts and animated navigation.
 
-## Private Space model
-DuoSpace is designed as a single protected area inside the current Android installation. There is no virtual-device creation, no "Add a device" flow, and no pretend second-phone dashboard. The system file picker and Android share sheet are the controlled bridges between the host apps and the private vault.
+## Work Profile boundary
+DuoSpace delegates profile creation to Android's managed-profile provisioning flow. The user must approve system setup and the device/OEM must support managed users. DuoSpace does not create a virtual phone. A managed profile is a separate Android profile with separate app data; installing an app there does not copy the primary profile's login or app data. The current 1.0.0 implementation includes provisioning and profile-owner detection, but a full cross-profile app catalog, app installation UX, pause/resume controls, and physical-device/OEM validation remain release follow-ups. Do not treat profile setup as successful until Android reports DuoSpace as profile owner.
+
+## Encrypted backup format
+The backup contains vault entries only. File names, MIME types, and content are inside the authenticated AES-GCM payload. The header stores a format identifier, KDF iteration count, random salt, and random IV. The portable key is derived from the passphrase using PBKDF2-HMAC-SHA256. The backup passphrase is never uploaded or stored by DuoSpace. If it is lost, the backup cannot be decrypted. Restoring adds entries to the current vault; it does not overwrite or delete existing entries. Work Profile apps, app sessions, VPN configuration, and Android system profile state are not included.
 
 ## VPN requirements
-DuoSpace includes a **WireGuard VPN client**, not a VPN service or VPN server. Import a valid `.conf` profile from a VPN provider you trust or a server you are authorized to use. Standard split-tunnel and full-tunnel routes are supported. Android displays its standard VPN consent prompt before the tunnel starts. The imported profile is held in memory for the current app session; import it again after restarting the app. A VPN does not make you anonymous: the endpoint operator may be able to observe traffic leaving its server.
+DuoSpace includes a WireGuard VPN client, not a VPN service or VPN server. Import a valid WireGuard configuration from a provider you trust or a server you are authorized to use. Android displays its standard VPN consent prompt. The endpoint operator may be able to observe traffic leaving its server.
 
-## Important Android limitation
-A normal third-party app cannot create a second Android user/profile, install arbitrary APKs into an isolated OS, hide or clone other apps, or intercept all host notifications without privileged/system APIs. Those capabilities require OS/OEM integration. DuoSpace instead provides a genuine app-private encrypted data area and explicit, user-approved bridges.
+## Known limitations
+- Work Profile provisioning and app installation behavior vary by Android version and OEM. This release does not yet expose a complete parent-app catalog to add arbitrary installed apps into the profile.
+- A normal third-party app cannot silently clone installed apps, copy their login sessions, mirror all cross-profile notifications, or bypass Android profile policies.
+- Backup currently covers the encrypted DuoSpace vault only, not Work Profile app data or VPN credentials.
+- A successful CI build is not equivalent to physical-device release validation. The target iQOO device still requires manual provisioning, backup/restore, biometric, VPN, and lifecycle tests.
 
 ## Build
-Open the project in Android Studio (Hedgehog or newer) and let Gradle sync. With Gradle 8.11 and JDK 17 installed, run:
+Open the project in Android Studio with JDK 17 and Gradle 8.11, then run:
 
-```bash
-gradle assembleDebug
-```
+    gradle assembleDebug
+    gradle testDebugUnitTest
+    gradle connectedDebugAndroidTest
 
-GitHub Actions builds a debug APK on pushes and pull requests. Download the APK from the successful workflow run's Artifacts section.
+GitHub Actions builds a debug APK and runs JVM plus emulator instrumentation tests. Download the artifact from the workflow run after it completes successfully.
 
-## Privacy
-See [PRIVACY.md](PRIVACY.md) for the current development-build privacy notice.
-
-## Security notes
-- Vault files are encrypted with AES-256-GCM using a key held by Android Keystore.
-- Vault contents are stored in app-private internal storage.
-- Authentication uses Android's device credential / biometric prompt.
-- VPN connections use the WireGuard userspace engine and Android's VpnService consent flow.
-- Losing app data or uninstalling the app removes the local vault; keep secure backups of originals.
-- Never import a VPN profile from an untrusted source; it contains sensitive connection credentials.
-
-## Requirements
-- Android 8.0+ (API 26)
-- JDK 17
+## Security
+- Local vault encryption: AES-256-GCM with an Android Keystore key.
+- Portable backup encryption: AES-256-GCM with a passphrase-derived key.
+- No cloud backup server or account sync is configured.
+- App data is excluded from Android automatic backup.
+- Keep a separate copy of important original files. Never share your backup passphrase.
