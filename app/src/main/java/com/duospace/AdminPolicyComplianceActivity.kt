@@ -11,7 +11,7 @@ class AdminPolicyComplianceActivity : Activity() {
         super.onCreate(savedInstanceState)
         val manager = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
         runCatching {
-            manager.setProfileName(DuoSpaceAdminReceiver(), "DuoSpace")
+            manager.setProfileName(android.content.ComponentName(this, DuoSpaceAdminReceiver::class.java), "DuoSpace")
         }
         setResult(RESULT_OK)
         finish()
