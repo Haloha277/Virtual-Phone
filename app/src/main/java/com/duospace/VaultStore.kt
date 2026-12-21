@@ -209,25 +209,26 @@ class VaultStore(context: Context) {
      * if any record fails authentication or validation.
      */
     fun restoreEncryptedBackup(input: java.io.InputStream, passphrase: CharArray): Int {
-        require(passphrase.size >= 10) { "Backup passphrase is too short" }
-        val header = DataInputStream(input)
-        val magicHeader = ByteArray(5)
-        header.readFully(magicHeader)
-        require(magicHeader.contentEquals(byteArrayOf(0x44, 0x53, 0x42, 0x4B, 0x31))) {
-            "This is not a DuoSpace backup"
-        }
-        val iterations = header.readInt()
-        require(iterations in 200_000..600_000) { "Unsupported backup key parameters" }
-        val salt = ByteArray(16).also { header.readFully(it) }
-        val iv = ByteArray(12).also { header.readFully(it) }
-        val key = deriveBackupKey(passphrase, salt, iterations)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
         val created = mutableListOf<String>()
         try {
+            require(passphrase.size >= 10) { "Backup passphrase is too short" }
+            val header = DataInputStream(input)
+            val magicHeader = ByteArray(5)
+            header.readFully(magicHeader)
+            require(magicHeader.contentEquals(byteArrayOf(0x44, 0x53, 0x42, 0x4B, 0x31))) {
+                "This is not a DuoSpace backup"
+            }
+            val iterations = header.readInt()
+            require(iterations in 200_000..600_000) { "Unsupported backup key parameters" }
+            val salt = ByteArray(16).also { header.readFully(it) }
+            val iv = ByteArray(12).also { header.readFully(it) }
+            val key = deriveBackupKey(passphrase, salt, iterations)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
             val decrypted = DataInputStream(CipherInputStream(input, cipher))
             val count = decrypted.readInt()
             require(count in 0..10_000) { "Invalid backup entry count" }
+            var totalBytes = 0L
             repeat(count) {
                 val name = decrypted.readUTF()
                 val mime = decrypted.readUTF()
@@ -236,20 +237,21 @@ class VaultStore(context: Context) {
                 require(mime.length <= 160 && size in 1..(2L * 1024 * 1024 * 1024)) {
                     "Invalid backup entry"
                 }
+                totalBytes += size
+                require(totalBytes <= 8L * 1024 * 1024 * 1024) { "Backup exceeds the restore size limit" }
                 val limited = NonClosingLimitedInputStream(decrypted, size)
                 val id = add(name, limited, mime)
                 created += id
                 require(limited.remaining == 0L) { "Truncated backup entry" }
             }
-            // Force GCM tag verification by reading through the authenticated end.
             require(decrypted.read() == -1) { "Unexpected backup data" }
-            passphrase.fill('\u0000')
             return created.size
         } catch (error: Exception) {
             created.forEach { runCatching { delete(it) } }
-            throw if (error is javax.crypto.AEADBadTagException) {
-                IllegalArgumentException("Incorrect passphrase or damaged backup", error)
-            } else error
+            val authenticationFailure = generateSequence(error) { it.cause }
+                .any { it is javax.crypto.AEADBadTagException }
+            if (authenticationFailure) throw IllegalArgumentException("Incorrect passphrase or damaged backup", error)
+            throw error
         } finally {
             passphrase.fill('\u0000')
         }
