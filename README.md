@@ -25,6 +25,9 @@ gradle assembleDebug
 
 GitHub Actions builds a debug APK on pushes and pull requests. Download the APK from the successful workflow run's Artifacts section.
 
+## Privacy
+See [PRIVACY.md](PRIVACY.md) for the current development-build privacy notice.
+
 ## Security notes
 - Vault files are encrypted with AES-256-GCM using a key held by Android Keystore.
 - Vault contents are stored in app-private internal storage.
