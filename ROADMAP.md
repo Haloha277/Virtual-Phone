@@ -7,14 +7,22 @@ This roadmap defines what must be verified before a stable 1.0.0 release. A succ
 - [x] Encrypted private file vault using AES-256-GCM and Android Keystore.
 - [x] Device credential / biometric unlock.
 - [x] WireGuard client engine, configuration import, Android VPN consent, connect/disconnect controls.
+- [x] Streaming AES-GCM vault with encrypted metadata and legacy vault compatibility.
+- [x] Secure notes, file search, and protected note reading.
+- [x] Android share-sheet import bridge and SAF export bridge.
+- [x] Screenshot / recents protection and backup exclusions.
+- [x] Opt-in generic private notifications.
+- [x] Repository boundary separating UI from encrypted storage implementation.
 - [x] Custom launcher icon.
 - [x] GitHub Actions debug APK build and artifact upload.
 - [x] Document the boundary between an in-app private space and a true second Android OS profile.
 
 ## Required before 1.0.0
-- [ ] Add automated tests for vault encryption, file lifecycle, and WireGuard configuration validation.
-- [ ] Add safe app lifecycle locking and recoverable error states.
-- [ ] Verify import/export with large files and unusual file names.
+- [ ] Complete emulator tests for streaming vault, metadata tamper detection, and file lifecycle.
+- [ ] Add automated tests for share bridge permission edge cases and notification privacy.
+- [x] Add app lifecycle locking and recoverable UI error states.
+- [ ] Add configurable lock timeout and optional app-level PIN.
+- [ ] Verify import/export with large files and unusual file names on physical devices.
 - [ ] Verify VPN connect/disconnect against a trusted, authorized WireGuard endpoint on a physical Android device.
 - [ ] Test on Android 8 through current supported Android versions; verify behavior on the target iQOO device.
 - [ ] Add release signing configuration without committing signing keys or secrets.
