@@ -176,7 +176,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                     val input = context.contentResolver.openInputStream(uri) ?: error("Unable to read file")
                     store.importFile(name, input, mime)
                 }
-                entries = withContext(Dispatchers.IO) { store.list() }
+                entries = withContext(Dispatchers.IO) { store.items() }
                 message = "File encrypted and added to your space"
                 if (notificationsEnabled) PrivateNotifications.post(context, "A file was securely added to your private space.")
             }.onFailure { message = it.message ?: "Import failed" }
@@ -250,7 +250,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                                         val input = context.contentResolver.openInputStream(uri) ?: error("Cannot read shared file")
                                         store.importFile(name, input, mime)
                                     }
-                                    entries = withContext(Dispatchers.IO) { store.list() }
+                                    entries = withContext(Dispatchers.IO) { store.items() }
                                     message = "Shared file encrypted inside your private space"
                                     if (notificationsEnabled) PrivateNotifications.post(context, "A shared file was securely added.")
                                 }.onFailure { message = it.message ?: "Could not import shared file" }
@@ -293,7 +293,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                                     withContext(Dispatchers.IO) {
                                         store.importFile("$title.note", java.io.ByteArrayInputStream(body.toByteArray(Charsets.UTF_8)), "text/plain")
                                     }
-                                    entries = withContext(Dispatchers.IO) { store.list() }
+                                    entries = withContext(Dispatchers.IO) { store.items() }
                                     message = "Secure note saved"
                                     if (notificationsEnabled) PrivateNotifications.post(context, "A private note was saved.")
                                 }.onFailure { message = it.message ?: "Could not save note" }
@@ -302,7 +302,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                         onDelete = { id ->
                             scope.launch {
                                 withContext(Dispatchers.IO) { store.deleteFile(id) }
-                                entries = withContext(Dispatchers.IO) { store.list() }
+                                entries = withContext(Dispatchers.IO) { store.items() }
                             }
                         },
                         onOpen = { entry ->
