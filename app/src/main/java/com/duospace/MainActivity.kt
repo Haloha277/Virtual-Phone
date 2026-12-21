@@ -707,7 +707,7 @@ private fun VpnScreen(
         }
         Spacer(Modifier.height(18.dp))
         Text(
-            "DuoSpace supports WireGuard access to private networks you control or are authorized to use. Public routes and internet-wide tunneling are intentionally blocked. DuoSpace does not provide a VPN server.",
+            "DuoSpace supports standard WireGuard split-tunnel and full-tunnel profiles. It is a VPN client, not a VPN server. Traffic routed through a VPN endpoint is visible to that endpoint operator, so use a server you trust.",
             color = Muted, fontSize = 11.sp, lineHeight = 16.sp
         )
     }
