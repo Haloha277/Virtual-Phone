@@ -2,7 +2,7 @@ package com.duospace
 
 import android.net.Uri
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,7 +37,7 @@ private val Panel = Color(0xFF1A1C29)
 private val Purple = Color(0xFF9B8CFF)
 private val Muted = Color(0xFF9A9BAD)
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { DuoSpaceApp() }
@@ -91,7 +91,7 @@ private fun DuoSpaceApp() {
                         BiometricManager.Authenticators.DEVICE_CREDENTIAL
                     if (manager.canAuthenticate(authenticators) == BiometricManager.BIOMETRIC_SUCCESS) {
                         val prompt = BiometricPrompt(
-                            context as ComponentActivity,
+                            context as FragmentActivity,
                             ContextCompat.getMainExecutor(context),
                             object : BiometricPrompt.AuthenticationCallback() {
                                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -203,7 +203,7 @@ private fun HomeScreen(count: Int, modifier: Modifier, onVault: () -> Unit) {
             Column(Modifier.align(Alignment.CenterStart)) {
                 Text("DUOSPACE", color = Color.White.copy(.72f), fontSize = 11.sp, letterSpacing = 2.sp)
                 Spacer(Modifier.height(8.dp))
-                Text("A space of\\nyour own.", color = Color.White, fontSize = 25.sp,
+                Text("A space of\nyour own.", color = Color.White, fontSize = 25.sp,
                     fontWeight = FontWeight.Bold, lineHeight = 29.sp)
                 Spacer(Modifier.height(8.dp))
                 Text("Private files. Protected access.", color = Color.White.copy(.75f), fontSize = 12.sp)
@@ -215,7 +215,7 @@ private fun HomeScreen(count: Int, modifier: Modifier, onVault: () -> Unit) {
         Text("YOUR SPACE", color = Muted, fontSize = 11.sp, letterSpacing = 1.6.sp)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            HomeTile("Private vault", "$count files", Icons.Rounded.FolderLock, Modifier.weight(1f), onVault)
+            HomeTile("Private vault", "$count files", Icons.Rounded.Folder, Modifier.weight(1f), onVault)
             HomeTile("App isolation", "OS-level feature", Icons.Rounded.Apps, Modifier.weight(1f)) {}
         }
         Spacer(Modifier.height(18.dp))
@@ -268,7 +268,7 @@ private fun VaultScreen(entries: List<VaultEntry>, modifier: Modifier,
         if (entries.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Rounded.FolderOff, null, tint = Muted, modifier = Modifier.size(48.dp))
+                    Icon(Icons.Rounded.FolderOpen, null, tint = Muted, modifier = Modifier.size(48.dp))
                     Spacer(Modifier.height(12.dp))
                     Text("Your vault is empty", fontWeight = FontWeight.SemiBold)
                     Text("Import a file to keep it private", color = Muted, fontSize = 12.sp)
