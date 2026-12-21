@@ -37,6 +37,7 @@ class WorkProfileController(private val context: Context) {
     }
 
     fun installExistingPackage(packageName: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
         require(packageName.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))) {
             "Invalid package name"
         }
