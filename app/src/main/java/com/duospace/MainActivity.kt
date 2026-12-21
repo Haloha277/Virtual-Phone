@@ -96,6 +96,10 @@ class MainActivity : FragmentActivity() {
 private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?, onShareHandled: () -> Unit) {
     val context = LocalContext.current
     val store = remember { EncryptedPrivateSpaceRepository(context) }
+    val backupStore = remember { VaultStore(context) }
+    val profileController = remember { WorkProfileController(context) }
+    var profileOwner by remember { mutableStateOf(profileController.isProfileOwner()) }
+    var pendingBackupPassphrase by remember { mutableStateOf("") }
     val preferences = remember { context.getSharedPreferences("duospace_preferences", android.content.Context.MODE_PRIVATE) }
     var notificationsEnabled by remember { mutableStateOf(preferences.getBoolean("private_notifications", false)) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -167,6 +171,37 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
     val vpnConsent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) connectVpn()
         else vpnMessage = "VPN permission was not granted"
+    }
+    val backupCreateLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.duospace.backup")) { uri ->
+        val passphrase = pendingBackupPassphrase
+        pendingBackupPassphrase = ""
+        if (uri != null) scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val output = context.contentResolver.openOutputStream(uri) ?: error("Unable to create backup")
+                    output.use { backupStore.exportEncryptedBackup(it, passphrase.toCharArray()) }
+                }
+                message = "Encrypted backup created"
+            }.onFailure { message = it.message ?: "Backup failed" }
+        }
+    }
+    val backupRestoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val passphrase = pendingBackupPassphrase
+        pendingBackupPassphrase = ""
+        if (uri != null) scope.launch {
+            runCatching {
+                val restored = withContext(Dispatchers.IO) {
+                    val input = context.contentResolver.openInputStream(uri) ?: error("Unable to read backup")
+                    input.use { backupStore.restoreEncryptedBackup(it, passphrase.toCharArray()) }
+                }
+                entries = withContext(Dispatchers.IO) { store.items() }
+                message = "$restored items restored from encrypted backup"
+            }.onFailure { message = it.message ?: "Restore failed" }
+        }
+    }
+    val profileSetupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        profileOwner = profileController.isProfileOwner()
+        message = if (profileOwner) "DuoSpace Work Profile is ready" else "Work Profile setup was cancelled or unavailable"
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
         val id = pendingExportId
@@ -383,8 +418,23 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
                         },
                         onDisconnect = { disconnectVpn() }
                     )
-                    else -> SettingsScreen(
+                    else -> DuoSpaceSettingsScreen(
                         Modifier.padding(padding),
+                        profileSupported = profileController.isSupported(),
+                        profileOwner = profileOwner,
+                        profileCanProvision = profileController.isProfileProvisioningAllowed(),
+                        onSetupProfile = {
+                            runCatching { profileSetupLauncher.launch(profileController.provisioningIntent()) }
+                                .onFailure { message = it.message ?: "Cannot start Work Profile setup" }
+                        },
+                        onCreateBackup = { passphrase ->
+                            pendingBackupPassphrase = passphrase
+                            backupCreateLauncher.launch("DuoSpace-backup.dsb")
+                        },
+                        onRestoreBackup = { passphrase ->
+                            pendingBackupPassphrase = passphrase
+                            backupRestoreLauncher.launch(arrayOf("application/vnd.duospace.backup", "application/octet-stream", "*/*"))
+                        },
                         notificationsEnabled = notificationsEnabled,
                         onNotificationsToggle = { enabled ->
                             if (enabled && android.os.Build.VERSION.SDK_INT >= 33) {
@@ -620,38 +670,6 @@ private fun VaultScreen(
     }
 }
 
-@Composable
-private fun SettingsScreen(modifier: Modifier, notificationsEnabled: Boolean, onNotificationsToggle: (Boolean) -> Unit, onLock: () -> Unit) {
-    Column(modifier.fillMaxSize().padding(22.dp)) {
-        Spacer(Modifier.height(20.dp))
-        Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(20.dp))
-        Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp))
-            .clickable(onClick = onLock).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Lock, null, tint = Purple)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Lock DuoSpace")
-                Text("Return to the authentication screen", color = Muted, fontSize = 12.sp)
-            }
-            Icon(Icons.Rounded.ChevronRight, null, tint = Muted)
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(18.dp)).padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Private notifications", fontWeight = FontWeight.Medium)
-                Text("Generic alerts only; file names and contents stay hidden", color = Muted, fontSize = 12.sp)
-            }
-            Switch(checked = notificationsEnabled, onCheckedChange = onNotificationsToggle)
-        }
-        Spacer(Modifier.height(16.dp))
-        Text("DuoSpace 0.3.0", color = Muted, fontSize = 12.sp)
-        Text("A private companion space for Android.", color = Muted, fontSize = 12.sp)
-    }
-}
 
 @Composable
 private fun VpnScreen(
