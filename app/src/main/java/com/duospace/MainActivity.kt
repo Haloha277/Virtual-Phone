@@ -204,7 +204,7 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
     }
     val profileSetupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         profileOwner = profileController.isProfileOwner()
-        message = if (profileOwner) "DuoSpace Work Profile is ready" else "Work Profile setup was cancelled or unavailable"
+        message = if (profileOwner) "DuoSpace Work Profile is ready" else "Setup flow returned. Open DuoSpace with the Work badge to verify profile status."
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
         val id = pendingExportId
@@ -280,6 +280,19 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
                     } else {
                         message = "Set up a screen lock or biometric in Android Settings first."
                     }
+                },
+                onSetupAuthentication = {
+                    val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                        BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                    val setupIntent = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                        Intent(android.provider.Settings.ACTION_BIOMETRIC_ENROLL).putExtra(
+                            android.provider.Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED, authenticators
+                        )
+                    } else {
+                        Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)
+                    }
+                    runCatching { context.startActivity(setupIntent) }
+                        .onFailure { message = "Open Android Settings to enroll a fingerprint or set a screen lock." }
                 },
                 message = message
             )
@@ -457,7 +470,7 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
 }
 
 @Composable
-private fun LockScreen(onUnlock: () -> Unit, message: String?) {
+private fun LockScreen(onUnlock: () -> Unit, onSetupAuthentication: () -> Unit, message: String?) {
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
         .background(Brush.verticalGradient(listOf(Color(0xFF25213D), Ink)))) {
         Column(
@@ -482,7 +495,9 @@ private fun LockScreen(onUnlock: () -> Unit, message: String?) {
                 Spacer(Modifier.height(14.dp))
                 Text(message, color = Color(0xFFFFB4AB))
             }
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(10.dp))
+            TextButton(onClick = onSetupAuthentication) { Text("Set up fingerprint or screen lock") }
+            Spacer(Modifier.height(12.dp))
             Text("Protected by your device authentication", color = Muted, fontSize = 12.sp)
         }
     }
