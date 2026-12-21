@@ -6,40 +6,45 @@ import org.junit.Test
 class WireGuardRoutePolicyTest {
     @Test
     fun acceptsPrivateIpv4Routes() {
-        WireGuardController.validatePrivateNetworkRoutes(
+        WireGuardController.validateAllowedRoutes(
             "[Peer]\nAllowedIPs = 10.20.0.0/16, 192.168.1.5/32"
         )
     }
 
     @Test
     fun acceptsPrivateIpv6Routes() {
-        WireGuardController.validatePrivateNetworkRoutes(
+        WireGuardController.validateAllowedRoutes(
             "[Peer]\nAllowedIPs = fd12:3456::/64"
         )
     }
 
     @Test
-    fun rejectsInternetDefaultRoute() {
+    fun acceptsFullTunnelRoutes() {
+        WireGuardController.validateAllowedRoutes(
+            "[Peer]\nAllowedIPs = 0.0.0.0/0, ::/0"
+        )
+    }
+
+    @Test
+    fun acceptsPublicSubnetRoutesForTrustedVpnEndpoints() {
+        WireGuardController.validateAllowedRoutes(
+            "[Peer]\nAllowedIPs = 8.8.8.0/24"
+        )
+    }
+
+    @Test
+    fun rejectsInvalidPrefix() {
         assertThrows(IllegalArgumentException::class.java) {
-            WireGuardController.validatePrivateNetworkRoutes(
-                "[Peer]\nAllowedIPs = 0.0.0.0/0"
+            WireGuardController.validateAllowedRoutes(
+                "[Peer]\nAllowedIPs = 10.0.0.0/33"
             )
         }
     }
 
     @Test
-    fun rejectsPublicNetworkRoute() {
+    fun requiresAllowedRoutes() {
         assertThrows(IllegalArgumentException::class.java) {
-            WireGuardController.validatePrivateNetworkRoutes(
-                "[Peer]\nAllowedIPs = 8.8.8.0/24"
-            )
-        }
-    }
-
-    @Test
-    fun requiresAllowedPrivateRoutes() {
-        assertThrows(IllegalArgumentException::class.java) {
-            WireGuardController.validatePrivateNetworkRoutes("[Peer]\nEndpoint = 10.0.0.1:51820")
+            WireGuardController.validateAllowedRoutes("[Peer]\nEndpoint = 10.0.0.1:51820")
         }
     }
 }
