@@ -1,6 +1,7 @@
 package com.duospace
 
 import android.net.Uri
+import android.net.VpnService
 import android.os.Bundle
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,6 +20,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -53,6 +57,51 @@ private fun DuoSpaceApp() {
     var selectedTab by remember { mutableStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
     var exportBytes by remember { mutableStateOf<ByteArray?>(null) }
+    val vpnController = remember { WireGuardController(context) }
+    val scope = rememberCoroutineScope()
+    var vpnConfigured by remember { mutableStateOf(false) }
+    var vpnConnected by remember { mutableStateOf(false) }
+    var vpnBusy by remember { mutableStateOf(false) }
+    var vpnMessage by remember { mutableStateOf("Import a WireGuard .conf file to configure your connection.") }
+
+    fun connectVpn() {
+        scope.launch {
+            vpnBusy = true
+            vpnMessage = "Connecting securely…"
+            try {
+                withContext(Dispatchers.IO) { vpnController.connect() }
+                vpnConnected = true
+                vpnMessage = "WireGuard tunnel connected"
+            } catch (e: Exception) {
+                vpnMessage = e.message ?: "Could not connect. Check your VPN configuration and network."
+            } finally { vpnBusy = false }
+        }
+    }
+    fun disconnectVpn() {
+        scope.launch {
+            vpnBusy = true
+            try {
+                withContext(Dispatchers.IO) { vpnController.disconnect() }
+                vpnConnected = false
+                vpnMessage = "VPN disconnected"
+            } catch (e: Exception) {
+                vpnMessage = e.message ?: "Could not disconnect"
+            } finally { vpnBusy = false }
+        }
+    }
+    val vpnPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) runCatching {
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: error("Unable to read configuration")
+            vpnController.loadConfiguration(bytes)
+            vpnConfigured = true
+            vpnMessage = "WireGuard configuration loaded. Connect when ready."
+        }.onFailure { vpnMessage = it.message ?: "Invalid WireGuard configuration" }
+    }
+    val vpnConsent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) connectVpn()
+        else vpnMessage = "VPN permission was not granted"
+    }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
         if (uri != null) runCatching {
             val bytes = exportBytes ?: error("No file selected")
@@ -128,6 +177,8 @@ private fun DuoSpaceApp() {
                         NavigationBarItem(selectedTab == 1, { selectedTab = 1 },
                             icon = { Icon(Icons.Rounded.Folder, null) }, label = { Text("Vault") })
                         NavigationBarItem(selectedTab == 2, { selectedTab = 2 },
+                            icon = { Icon(Icons.Rounded.VpnKey, null) }, label = { Text("VPN") })
+                        NavigationBarItem(selectedTab == 3, { selectedTab = 3 },
                             icon = { Icon(Icons.Rounded.Settings, null) }, label = { Text("Settings") })
                     }
                 }
@@ -144,6 +195,19 @@ private fun DuoSpaceApp() {
                                 exportLauncher.launch(name)
                             }.onFailure { message = it.message }
                         })
+                    2 -> VpnScreen(
+                        Modifier.padding(padding),
+                        configured = vpnConfigured,
+                        connected = vpnConnected,
+                        busy = vpnBusy,
+                        message = vpnMessage,
+                        onImport = { vpnPicker.launch(arrayOf("application/octet-stream", "text/plain", "*/*")) },
+                        onConnect = {
+                            val consentIntent = VpnService.prepare(context)
+                            if (consentIntent != null) vpnConsent.launch(consentIntent) else connectVpn()
+                        },
+                        onDisconnect = { disconnectVpn() }
+                    )
                     else -> SettingsScreen(Modifier.padding(padding), onLock = { unlocked = false })
                 }
             }
@@ -314,5 +378,90 @@ private fun SettingsScreen(modifier: Modifier, onLock: () -> Unit) {
         Spacer(Modifier.height(16.dp))
         Text("DuoSpace 0.1.0", color = Muted, fontSize = 12.sp)
         Text("A private companion space for Android.", color = Muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun VpnScreen(
+    modifier: Modifier,
+    configured: Boolean,
+    connected: Boolean,
+    busy: Boolean,
+    message: String,
+    onImport: () -> Unit,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit
+) {
+    Column(modifier.fillMaxSize().padding(22.dp)) {
+        Spacer(Modifier.height(20.dp))
+        Text("Private VPN", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Encrypted WireGuard connection", color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(24.dp))
+        Box(
+            Modifier.fillMaxWidth().background(
+                Brush.linearGradient(listOf(Color(0xFF292642), Color(0xFF1C2635))),
+                RoundedCornerShape(24.dp)
+            ).padding(22.dp)
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    Modifier.size(88.dp).background(
+                        (if (connected) Color(0xFF3BD49A) else Purple).copy(alpha = .14f),
+                        CircleShape
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Shield, null,
+                        tint = if (connected) Color(0xFF3BD49A) else Purple,
+                        modifier = Modifier.size(44.dp))
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(if (connected) "Protected connection" else "Your connection, private",
+                    fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (connected) "WireGuard tunnel is active" else "Connect through a WireGuard server",
+                    color = Muted, fontSize = 12.sp
+                )
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    if (connected) "CONNECTED" else if (configured) "CONFIG READY" else "NOT CONFIGURED",
+                    color = if (connected) Color(0xFF3BD49A) else Muted,
+                    fontSize = 11.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(message, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Spacer(Modifier.height(18.dp))
+        OutlinedButton(
+            onClick = onImport,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Icon(Icons.Rounded.FileOpen, null)
+            Spacer(Modifier.width(8.dp))
+            Text(if (configured) "Replace WireGuard configuration" else "Import WireGuard .conf")
+        }
+        Spacer(Modifier.height(10.dp))
+        Button(
+            onClick = if (connected) onDisconnect else onConnect,
+            enabled = configured && !busy,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (connected) Color(0xFF9B4B55) else Purple
+            )
+        ) {
+            if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            else Icon(if (connected) Icons.Rounded.PowerSettingsNew else Icons.Rounded.Lock, null)
+            Spacer(Modifier.width(8.dp))
+            Text(if (busy) "Please wait…" else if (connected) "Disconnect VPN" else "Connect VPN")
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "DuoSpace includes the WireGuard client engine, not a free VPN server. A valid configuration from a VPN provider or a server you control is required. Your VPN provider can see traffic leaving its server; choose a provider you trust.",
+            color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+        )
     }
 }
