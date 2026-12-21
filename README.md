@@ -9,9 +9,7 @@ A native Android private-space companion built with Kotlin and Jetpack Compose.
 - Dark, responsive Compose interface with Home, Vault, VPN, and Settings sections.
 
 ## VPN requirements
-DuoSpace is a **VPN client**, not a free VPN service or VPN server. To connect, import a valid WireGuard `.conf` profile from a VPN service you trust or a server you are authorized to use. Android displays its standard VPN consent prompt before the tunnel starts. The imported profile is held in memory for the current app session; import it again after restarting the app.
-
-A VPN encrypts traffic between this device and the VPN endpoint; it does not make all activity anonymous. The VPN operator may be able to observe traffic leaving its server, so use a provider you trust.
+DuoSpace includes a **WireGuard private-network client**, not a public VPN service or VPN server. Import a valid `.conf` profile for a private network you control or are authorized to access. Android displays its standard VPN consent prompt before the tunnel starts. For safety, DuoSpace rejects public routes and internet-wide default routes; it is designed for private-network access, not unrestricted internet tunneling. The imported profile is held in memory for the current app session; import it again after restarting the app.
 
 ## Important Android limitation
 A normal third-party app cannot create a second Android user/profile, install arbitrary APKs into an isolated OS, or transparently clone other apps. Those capabilities require OS/OEM privileges or a supported virtualization environment. DuoSpace does not pretend to provide that functionality; its private vault is an in-app protected space.
