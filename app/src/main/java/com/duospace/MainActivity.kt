@@ -416,7 +416,7 @@ private fun HomeScreen(count: Int, modifier: Modifier, onVault: () -> Unit, onVp
             Icon(Icons.Rounded.ChevronRight, null, tint = Muted)
         }
         Spacer(Modifier.height(16.dp))
-        Text("Note: Android apps cannot create a full second OS profile without system privileges.",
+        Text("Private files and notes, kept inside protected app storage.",
             color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
     }
 }
