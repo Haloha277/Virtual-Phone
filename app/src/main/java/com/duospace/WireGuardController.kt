@@ -8,8 +8,7 @@ import java.io.ByteArrayInputStream
 import java.net.InetAddress
 
 /**
- * WireGuard client for authorized private-network access.
- * Internet-wide default routes are deliberately rejected.
+ * WireGuard client supporting standard split-tunnel and full-tunnel profiles.
  */
 class WireGuardController(context: Context) {
     private val backend = GoBackend(context.applicationContext)
