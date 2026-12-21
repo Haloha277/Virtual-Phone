@@ -1,5 +1,6 @@
 package com.duospace
 
+import android.content.Intent
 import android.net.Uri
 import android.net.VpnService
 import android.os.Bundle
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -46,14 +48,39 @@ private val Purple = Color(0xFF9B8CFF)
 private val Muted = Color(0xFF9A9BAD)
 
 class MainActivity : FragmentActivity() {
+    var incomingShareUri by mutableStateOf<Uri?>(null)
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { DuoSpaceApp() }
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
+        captureShareIntent(intent)
+        setContent {
+            DuoSpaceApp(
+                incomingShareUri = incomingShareUri,
+                onShareHandled = { incomingShareUri = null }
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        captureShareIntent(intent)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun captureShareIntent(source: Intent?) {
+        if (source?.action != Intent.ACTION_SEND) return
+        val uri = source.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+            ?: source.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        incomingShareUri = uri
     }
 }
 
 @Composable
-private fun DuoSpaceApp() {
+private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
     val context = LocalContext.current
     val store = remember { VaultStore(context) }
     var entries by remember { mutableStateOf(store.list()) }
@@ -68,7 +95,7 @@ private fun DuoSpaceApp() {
     }
     var selectedTab by remember { mutableStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
-    var exportBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var pendingExportId by remember { mutableStateOf<String?>(null) }
     val vpnController = remember { WireGuardController(context) }
     val scope = rememberCoroutineScope()
     var vpnConfigured by remember { mutableStateOf(false) }
@@ -115,12 +142,18 @@ private fun DuoSpaceApp() {
         else vpnMessage = "VPN permission was not granted"
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
-        if (uri != null) runCatching {
-            val bytes = exportBytes ?: error("No file selected")
-            context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("Unable to create destination")
-            message = "File exported"
-        }.onFailure { message = it.message ?: "Export failed" }
-        exportBytes = null
+        val id = pendingExportId
+        pendingExportId = null
+        if (uri != null && id != null) scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val output = context.contentResolver.openOutputStream(uri)
+                        ?: error("Unable to create destination")
+                    output.use { target -> store.openContentInputStream(id).use { it.copyTo(target) } }
+                }
+                message = "File exported safely"
+            }.onFailure { message = it.message ?: "Export failed" }
+        }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
@@ -129,10 +162,10 @@ private fun DuoSpaceApp() {
                     val index = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                     if (c.moveToFirst() && index >= 0) c.getString(index) else "private-file"
                 } ?: "private-file"
-                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error("Unable to read file")
-                store.add(name, bytes)
-                entries = store.list()
+                val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                val input = context.contentResolver.openInputStream(uri) ?: error("Unable to read file")
+                withContext(Dispatchers.IO) { store.add(name, input, mime) }
+                entries = withContext(Dispatchers.IO) { store.list() }
                 message = "File encrypted and added to your space"
             }.onFailure { message = it.message ?: "Import failed" }
         }
@@ -177,6 +210,36 @@ private fun DuoSpaceApp() {
                 message = message
             )
         } else {
+            if (incomingShareUri != null) {
+                AlertDialog(
+                    onDismissRequest = onShareHandled,
+                    title = { Text("Bring into Private Space?") },
+                    text = { Text("A file was shared with DuoSpace. It will be copied into encrypted storage; the original stays in the source app.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val uri = incomingShareUri
+                            if (uri != null) scope.launch {
+                                runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        val name = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                                            val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                                            if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else "shared-file"
+                                        } ?: "shared-file"
+                                        val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                                        val input = context.contentResolver.openInputStream(uri) ?: error("Cannot read shared file")
+                                        store.add(name, input, mime)
+                                    }
+                                    entries = withContext(Dispatchers.IO) { store.list() }
+                                    message = "Shared file encrypted inside your private space"
+                                }.onFailure { message = it.message ?: "Could not import shared file" }
+                                onShareHandled()
+                            }
+                        }) { Text("Save privately") }
+                    },
+                    dismissButton = { TextButton(onClick = onShareHandled) { Text("Not now") } },
+                    properties = DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn)
+                )
+            }
             val snackbarHostState = remember { SnackbarHostState() }
             LaunchedEffect(message) { message?.let { snackbarHostState.showSnackbar(it); message = null } }
             Scaffold(
@@ -200,11 +263,16 @@ private fun DuoSpaceApp() {
                     0 -> HomeScreen(entries.size, Modifier.padding(padding), onVault = { selectedTab = 1 }, onVpn = { selectedTab = 2 })
                     1 -> VaultScreen(entries, Modifier.padding(padding),
                         onImport = { picker.launch(arrayOf("*/*")) },
-                        onDelete = { id -> store.delete(id); entries = store.list() },
+                        onDelete = { id ->
+                            scope.launch {
+                                withContext(Dispatchers.IO) { store.delete(id) }
+                                entries = withContext(Dispatchers.IO) { store.list() }
+                            }
+                        },
                         onOpen = { id ->
                             runCatching {
-                                exportBytes = store.read(id)
                                 val name = entries.first { it.id == id }.name
+                                pendingExportId = id
                                 exportLauncher.launch(name)
                             }.onFailure { message = it.message }
                         })
