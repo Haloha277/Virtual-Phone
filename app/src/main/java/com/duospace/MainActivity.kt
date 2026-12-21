@@ -104,7 +104,10 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
         preferences.edit().putBoolean("private_notifications", granted).apply()
         if (!granted) message = "Notification permission was not granted"
     }
-    var entries by remember { mutableStateOf(store.items()) }
+    var entries by remember { mutableStateOf(emptyList<VaultEntry>()) }
+    LaunchedEffect(store) {
+        entries = withContext(Dispatchers.IO) { store.items() }
+    }
     var unlocked by remember { mutableStateOf(false) }
     var previewNote by remember { mutableStateOf<Pair<String, String>?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
