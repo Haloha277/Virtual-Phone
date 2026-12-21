@@ -1,6 +1,5 @@
 package com.duospace
 
-import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -53,6 +52,15 @@ private fun DuoSpaceApp() {
     var unlocked by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
+    var exportBytes by remember { mutableStateOf<ByteArray?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
+        if (uri != null) runCatching {
+            val bytes = exportBytes ?: error("No file selected")
+            context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: error("Unable to create destination")
+            message = "File exported"
+        }.onFailure { message = it.message ?: "Export failed" }
+        exportBytes = null
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             runCatching {
@@ -108,8 +116,11 @@ private fun DuoSpaceApp() {
                 message = message
             )
         } else {
+            val snackbarHostState = remember { SnackbarHostState() }
+            LaunchedEffect(message) { message?.let { snackbarHostState.showSnackbar(it); message = null } }
             Scaffold(
                 containerColor = Ink,
+                snackbarHost = { SnackbarHost(snackbarHostState) },
                 bottomBar = {
                     NavigationBar(containerColor = Panel) {
                         NavigationBarItem(selectedTab == 0, { selectedTab = 0 },
@@ -128,26 +139,13 @@ private fun DuoSpaceApp() {
                         onDelete = { id -> store.delete(id); entries = store.list() },
                         onOpen = { id ->
                             runCatching {
-                                val bytes = store.read(id)
+                                exportBytes = store.read(id)
                                 val name = entries.first { it.id == id }.name
-                                val out = java.io.File(context.cacheDir, name)
-                                out.writeBytes(bytes)
-                                val share = Intent(Intent.ACTION_SEND).apply {
-                                    type = context.contentResolver.getType(Uri.fromFile(out)) ?: "*/*"
-                                    putExtra(Intent.EXTRA_STREAM, Uri.fromFile(out))
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                context.startActivity(Intent.createChooser(share, "Open private file"))
+                                exportLauncher.launch(name)
                             }.onFailure { message = it.message }
                         })
                     else -> SettingsScreen(Modifier.padding(padding), onLock = { unlocked = false })
                 }
-            }
-        }
-        message?.let { text ->
-            LaunchedEffect(text) { kotlinx.coroutines.delay(2800); message = null }
-            SnackbarHost(hostState = remember { SnackbarHostState() }) {
-                Snackbar { Text(text) }
             }
         }
     }
