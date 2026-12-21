@@ -197,7 +197,7 @@ private fun DuoSpaceApp() {
             ) { padding ->
                 AnimatedContent(targetState = selectedTab, label = "main-navigation") { tab ->
                     when (tab) {
-                    0 -> HomeScreen(entries.size, Modifier.padding(padding), onVault = { selectedTab = 1 })
+                    0 -> HomeScreen(entries.size, Modifier.padding(padding), onVault = { selectedTab = 1 }, onVpn = { selectedTab = 2 })
                     1 -> VaultScreen(entries, Modifier.padding(padding),
                         onImport = { picker.launch(arrayOf("*/*")) },
                         onDelete = { id -> store.delete(id); entries = store.list() },
@@ -261,14 +261,14 @@ private fun LockScreen(onUnlock: () -> Unit, message: String?) {
 }
 
 @Composable
-private fun HomeScreen(count: Int, modifier: Modifier, onVault: () -> Unit) {
+private fun HomeScreen(count: Int, modifier: Modifier, onVault: () -> Unit, onVpn: () -> Unit) {
     Column(modifier.fillMaxSize().padding(horizontal = 22.dp)) {
         Spacer(Modifier.height(20.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date()),
                     color = Muted, fontSize = 13.sp)
-                Text("Your second space", fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                Text("Your private space", fontSize = 27.sp, fontWeight = FontWeight.Bold)
             }
             Box(Modifier.size(42.dp).background(Panel, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Shield, null, tint = Purple)
@@ -294,7 +294,7 @@ private fun HomeScreen(count: Int, modifier: Modifier, onVault: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             HomeTile("Private vault", "$count files", Icons.Rounded.Folder, Modifier.weight(1f), onVault)
-            HomeTile("App isolation", "OS-level feature", Icons.Rounded.Apps, Modifier.weight(1f)) {}
+            HomeTile("Private VPN", "WireGuard tunnel", Icons.Rounded.Shield, Modifier.weight(1f), onVpn)
         }
         Spacer(Modifier.height(18.dp))
         Text("Quick access", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
