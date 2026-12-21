@@ -86,6 +86,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
     val store = remember { VaultStore(context) }
     val preferences = remember { context.getSharedPreferences("duospace_preferences", android.content.Context.MODE_PRIVATE) }
     var notificationsEnabled by remember { mutableStateOf(preferences.getBoolean("private_notifications", false)) }
+    var message by remember { mutableStateOf<String?>(null) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notificationsEnabled = granted
         preferences.edit().putBoolean("private_notifications", granted).apply()
@@ -102,7 +103,6 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var selectedTab by remember { mutableStateOf(0) }
-    var message by remember { mutableStateOf<String?>(null) }
     var pendingExportId by remember { mutableStateOf<String?>(null) }
     val vpnController = remember { WireGuardController(context) }
     val scope = rememberCoroutineScope()
