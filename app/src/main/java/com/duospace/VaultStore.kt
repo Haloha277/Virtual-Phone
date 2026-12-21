@@ -67,17 +67,17 @@ class VaultStore(context: Context) {
                 raw.write(magic)
                 raw.write(cipher.iv)
                 CipherOutputStream(raw, cipher).use { encrypted ->
-                    DataOutputStream(encrypted).use { plain ->
-                        plain.writeUTF(displayName)
-                        val buffer = ByteArray(bufferSize)
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            if (read == 0) continue
-                            plain.write(buffer, 0, read)
-                            total += read
-                        }
+                    val plain = DataOutputStream(encrypted)
+                    plain.writeUTF(displayName)
+                    val buffer = ByteArray(bufferSize)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        if (read == 0) continue
+                        plain.write(buffer, 0, read)
+                        total += read
                     }
+                    plain.flush()
                 }
             }
             require(total > 0) { "File is empty" }
