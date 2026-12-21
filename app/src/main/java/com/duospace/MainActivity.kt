@@ -54,6 +54,8 @@ private val Muted = Color(0xFF9A9BAD)
 class MainActivity : FragmentActivity() {
     var incomingShareUri by mutableStateOf<Uri?>(null)
         private set
+    var incomingShareText by mutableStateOf<String?>(null)
+        private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,7 +65,8 @@ class MainActivity : FragmentActivity() {
         setContent {
             DuoSpaceApp(
                 incomingShareUri = incomingShareUri,
-                onShareHandled = { incomingShareUri = null }
+                incomingShareText = incomingShareText,
+                onShareHandled = { incomingShareUri = null; incomingShareText = null }
             )
         }
     }
@@ -80,11 +83,12 @@ class MainActivity : FragmentActivity() {
         val uri = source.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
             ?: source.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
         incomingShareUri = uri
+        incomingShareText = source.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.take(100_000)
     }
 }
 
 @Composable
-private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
+private fun DuoSpaceApp(incomingShareUri: Uri?, incomingShareText: String?, onShareHandled: () -> Unit) {
     val context = LocalContext.current
     val store = remember { EncryptedPrivateSpaceRepository(context) }
     val preferences = remember { context.getSharedPreferences("duospace_preferences", android.content.Context.MODE_PRIVATE) }
@@ -247,29 +251,34 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                     properties = DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn)
                 )
             }
-            if (incomingShareUri != null) {
+            if (incomingShareUri != null || !incomingShareText.isNullOrBlank()) {
                 AlertDialog(
                     onDismissRequest = onShareHandled,
                     title = { Text("Bring into Private Space?") },
-                    text = { Text("A file was shared with DuoSpace. It will be copied into encrypted storage; the original stays in the source app.") },
+                    text = { Text(if (incomingShareUri != null) "A file was shared with DuoSpace. It will be copied into encrypted storage; the original stays in the source app." else "Shared text will be saved as an encrypted private note.") },
                     confirmButton = {
                         TextButton(onClick = {
                             val uri = incomingShareUri
-                            if (uri != null) scope.launch {
+                            val sharedText = incomingShareText
+                            if (uri != null || !sharedText.isNullOrBlank()) scope.launch {
                                 runCatching {
                                     withContext(Dispatchers.IO) {
-                                        val name = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                                            val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                                            if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else "shared-file"
-                                        } ?: "shared-file"
-                                        val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
-                                        val input = context.contentResolver.openInputStream(uri) ?: error("Cannot read shared file")
-                                        store.importFile(name, input, mime)
+                                        if (uri != null) {
+                                            val name = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                                                val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                                                if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else "shared-file"
+                                            } ?: "shared-file"
+                                            val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                                            val input = context.contentResolver.openInputStream(uri) ?: error("Cannot read shared file")
+                                            store.importFile(name, input, mime)
+                                        } else {
+                                            store.importFile("Shared note.note", java.io.ByteArrayInputStream(sharedText!!.toByteArray(Charsets.UTF_8)), "text/plain")
+                                        }
                                     }
                                     entries = withContext(Dispatchers.IO) { store.items() }
-                                    message = "Shared file encrypted inside your private space"
-                                    if (notificationsEnabled) PrivateNotifications.post(context, "A shared file was securely added.")
-                                }.onFailure { message = it.message ?: "Could not import shared file" }
+                                    message = if (uri != null) "Shared file encrypted inside your private space" else "Shared text saved as an encrypted private note"
+                                    if (notificationsEnabled) PrivateNotifications.post(context, "Shared content was securely added.")
+                                }.onFailure { message = it.message ?: "Could not import shared content" }
                                 onShareHandled()
                             }
                         }) { Text("Save privately") }
