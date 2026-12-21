@@ -83,7 +83,7 @@ class MainActivity : FragmentActivity() {
 @Composable
 private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
     val context = LocalContext.current
-    val store = remember { VaultStore(context) }
+    val store = remember { EncryptedPrivateSpaceRepository(context) }
     val preferences = remember { context.getSharedPreferences("duospace_preferences", android.content.Context.MODE_PRIVATE) }
     var notificationsEnabled by remember { mutableStateOf(preferences.getBoolean("private_notifications", false)) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -92,7 +92,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
         preferences.edit().putBoolean("private_notifications", granted).apply()
         if (!granted) message = "Notification permission was not granted"
     }
-    var entries by remember { mutableStateOf(store.list()) }
+    var entries by remember { mutableStateOf(store.items()) }
     var unlocked by remember { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -158,7 +158,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                 withContext(Dispatchers.IO) {
                     val output = context.contentResolver.openOutputStream(uri)
                         ?: error("Unable to create destination")
-                    output.use { target -> store.openContentInputStream(id).use { it.copyTo(target) } }
+                    output.use { target -> store.openFile(id).use { it.copyTo(target) } }
                 }
                 message = "File exported safely"
             }.onFailure { message = it.message ?: "Export failed" }
@@ -174,7 +174,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                     } ?: "private-file"
                     val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
                     val input = context.contentResolver.openInputStream(uri) ?: error("Unable to read file")
-                    store.add(name, input, mime)
+                    store.importFile(name, input, mime)
                 }
                 entries = withContext(Dispatchers.IO) { store.list() }
                 message = "File encrypted and added to your space"
@@ -248,7 +248,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                                         } ?: "shared-file"
                                         val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
                                         val input = context.contentResolver.openInputStream(uri) ?: error("Cannot read shared file")
-                                        store.add(name, input, mime)
+                                        store.importFile(name, input, mime)
                                     }
                                     entries = withContext(Dispatchers.IO) { store.list() }
                                     message = "Shared file encrypted inside your private space"
@@ -291,7 +291,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                             scope.launch {
                                 runCatching {
                                     withContext(Dispatchers.IO) {
-                                        store.add("$title.note", java.io.ByteArrayInputStream(body.toByteArray(Charsets.UTF_8)), "text/plain")
+                                        store.importFile("$title.note", java.io.ByteArrayInputStream(body.toByteArray(Charsets.UTF_8)), "text/plain")
                                     }
                                     entries = withContext(Dispatchers.IO) { store.list() }
                                     message = "Secure note saved"
@@ -301,7 +301,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                         },
                         onDelete = { id ->
                             scope.launch {
-                                withContext(Dispatchers.IO) { store.delete(id) }
+                                withContext(Dispatchers.IO) { store.deleteFile(id) }
                                 entries = withContext(Dispatchers.IO) { store.list() }
                             }
                         },
@@ -310,7 +310,7 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
                                 scope.launch {
                                     runCatching {
                                         val noteText = withContext(Dispatchers.IO) {
-                                            store.read(entry.id).toString(Charsets.UTF_8)
+                                            store.readFile(entry.id).toString(Charsets.UTF_8)
                                         }
                                         previewNote = entry.name.removeSuffix(".note") to noteText
                                     }.onFailure { message = it.message ?: "Could not open note" }
