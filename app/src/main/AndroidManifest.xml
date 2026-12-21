@@ -5,6 +5,7 @@
     <application
         android:allowBackup="false"
         android:label="DuoSpace"
+        android:icon="@drawable/ic_duospace"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true">
         <activity
