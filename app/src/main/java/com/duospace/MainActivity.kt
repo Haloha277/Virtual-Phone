@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,6 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,6 +58,14 @@ private fun DuoSpaceApp() {
     val store = remember { VaultStore(context) }
     var entries by remember { mutableStateOf(store.list()) }
     var unlocked by remember { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) unlocked = false
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var selectedTab by remember { mutableStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
     var exportBytes by remember { mutableStateOf<ByteArray?>(null) }
@@ -183,7 +195,8 @@ private fun DuoSpaceApp() {
                     }
                 }
             ) { padding ->
-                when (selectedTab) {
+                AnimatedContent(targetState = selectedTab, label = "main-navigation") { tab ->
+                    when (tab) {
                     0 -> HomeScreen(entries.size, Modifier.padding(padding), onVault = { selectedTab = 1 })
                     1 -> VaultScreen(entries, Modifier.padding(padding),
                         onImport = { picker.launch(arrayOf("*/*")) },
@@ -209,6 +222,7 @@ private fun DuoSpaceApp() {
                         onDisconnect = { disconnectVpn() }
                     )
                     else -> SettingsScreen(Modifier.padding(padding), onLock = { unlocked = false })
+                    }
                 }
             }
         }
