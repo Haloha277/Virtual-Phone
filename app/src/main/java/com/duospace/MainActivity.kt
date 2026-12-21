@@ -115,7 +115,7 @@ private fun DuoSpaceApp() {
                         NavigationBarItem(selectedTab == 0, { selectedTab = 0 },
                             icon = { Icon(Icons.Rounded.GridView, null) }, label = { Text("Home") })
                         NavigationBarItem(selectedTab == 1, { selectedTab = 1 },
-                            icon = { Icon(Icons.Rounded.FolderLock, null) }, label = { Text("Vault") })
+                            icon = { Icon(Icons.Rounded.Folder, null) }, label = { Text("Vault") })
                         NavigationBarItem(selectedTab == 2, { selectedTab = 2 },
                             icon = { Icon(Icons.Rounded.Settings, null) }, label = { Text("Settings") })
                     }
@@ -162,7 +162,7 @@ private fun LockScreen(onUnlock: () -> Unit, message: String?) {
         ) {
             Box(Modifier.size(88.dp).background(Purple.copy(alpha = .16f), CircleShape),
                 contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.ShieldLock, null, tint = Purple, modifier = Modifier.size(42.dp))
+                Icon(Icons.Rounded.Lock, null, tint = Purple, modifier = Modifier.size(42.dp))
             }
             Spacer(Modifier.height(24.dp))
             Text("DuoSpace", fontSize = 32.sp, fontWeight = FontWeight.Bold)
@@ -205,8 +205,7 @@ private fun HomeScreen(count: Int, modifier: Modifier, onVault: () -> Unit) {
             Column(Modifier.align(Alignment.CenterStart)) {
                 Text("DUOSPACE", color = Color.White.copy(.72f), fontSize = 11.sp, letterSpacing = 2.sp)
                 Spacer(Modifier.height(8.dp))
-                Text("A space of
- your own.", color = Color.White, fontSize = 25.sp,
+                Text("A space of\\nyour own.", color = Color.White, fontSize = 25.sp,
                     fontWeight = FontWeight.Bold, lineHeight = 29.sp)
                 Spacer(Modifier.height(8.dp))
                 Text("Private files. Protected access.", color = Color.White.copy(.75f), fontSize = 12.sp)
