@@ -168,6 +168,123 @@ class VaultStore(context: Context) {
         File(directory, "$id.meta").delete()
     }
 
+
+    /**
+     * Portable user-controlled backup. The backup key is derived from a passphrase,
+     * never from this installation's Android Keystore key, so it can be restored
+     * on another device. The complete archive (including names and MIME types) is
+     * authenticated and encrypted with AES-256-GCM.
+     */
+    fun exportEncryptedBackup(output: java.io.OutputStream, passphrase: CharArray): Int {
+        require(passphrase.size >= 10) { "Use a backup passphrase with at least 10 characters" }
+        val entries = list()
+        val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+        val key = deriveBackupKey(passphrase, salt)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        val header = DataOutputStream(output)
+        header.write(byteArrayOf(0x44, 0x53, 0x42, 0x4B, 0x31)) // DSBK1
+        header.writeInt(310_000)
+        header.write(salt)
+        header.write(cipher.iv)
+        header.flush()
+        DataOutputStream(CipherOutputStream(output, cipher)).use { encrypted ->
+            encrypted.writeInt(entries.size)
+            entries.forEach { entry ->
+                encrypted.writeUTF(entry.name)
+                encrypted.writeUTF(entry.mimeType)
+                encrypted.writeLong(entry.bytes)
+                openContentInputStream(entry.id).use { source -> source.copyTo(encrypted, bufferSize) }
+            }
+        }
+        passphrase.fill('\u0000')
+        return entries.size
+    }
+
+    /**
+     * Restores entries one at a time and rolls back entries created by this restore
+     * if any record fails authentication or validation.
+     */
+    fun restoreEncryptedBackup(input: java.io.InputStream, passphrase: CharArray): Int {
+        require(passphrase.size >= 10) { "Backup passphrase is too short" }
+        val header = DataInputStream(input)
+        val magicHeader = ByteArray(5)
+        header.readFully(magicHeader)
+        require(magicHeader.contentEquals(byteArrayOf(0x44, 0x53, 0x42, 0x4B, 0x31))) {
+            "This is not a DuoSpace backup"
+        }
+        val iterations = header.readInt()
+        require(iterations in 200_000..600_000) { "Unsupported backup key parameters" }
+        val salt = ByteArray(16).also(header::readFully)
+        val iv = ByteArray(12).also(header::readFully)
+        val key = deriveBackupKey(passphrase, salt, iterations)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+        val created = mutableListOf<String>()
+        try {
+            val decrypted = DataInputStream(CipherInputStream(input, cipher))
+            val count = decrypted.readInt()
+            require(count in 0..10_000) { "Invalid backup entry count" }
+            repeat(count) {
+                val name = decrypted.readUTF()
+                val mime = decrypted.readUTF()
+                val size = decrypted.readLong()
+                require(name.isNotBlank() && name.length <= 180) { "Invalid backup file name" }
+                require(mime.length <= 160 && size in 1..(2L * 1024 * 1024 * 1024)) {
+                    "Invalid backup entry"
+                }
+                val limited = NonClosingLimitedInputStream(decrypted, size)
+                val id = add(name, limited, mime)
+                require(limited.remaining == 0L) { "Truncated backup entry" }
+                created += id
+            }
+            // Force GCM tag verification by reading through the authenticated end.
+            require(decrypted.read() == -1) { "Unexpected backup data" }
+            passphrase.fill('\u0000')
+            return created.size
+        } catch (error: Exception) {
+            created.forEach { runCatching { delete(it) } }
+            throw if (error is javax.crypto.AEADBadTagException) {
+                IllegalArgumentException("Incorrect passphrase or damaged backup", error)
+            } else error
+        } finally {
+            passphrase.fill('\u0000')
+        }
+    }
+
+    private fun deriveBackupKey(passphrase: CharArray, salt: ByteArray, iterations: Int = 310_000): javax.crypto.SecretKey {
+        val spec = javax.crypto.spec.PBEKeySpec(passphrase, salt, iterations, 256)
+        return try {
+            val bytes = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                .generateSecret(spec).encoded
+            javax.crypto.spec.SecretKeySpec(bytes, "AES")
+        } finally {
+            spec.clearPassword()
+        }
+    }
+
+    private class NonClosingLimitedInputStream(
+        private val source: InputStream,
+        size: Long
+    ) : InputStream() {
+        var remaining: Long = size
+            private set
+        override fun read(): Int {
+            if (remaining <= 0) return -1
+            val value = source.read()
+            if (value >= 0) remaining--
+            return value
+        }
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            if (remaining <= 0) return -1
+            val amount = minOf(length.toLong(), remaining).toInt()
+            val read = source.read(buffer, offset, amount)
+            if (read > 0) remaining -= read
+            return read
+        }
+        override fun close() = Unit
+    }
+
     private fun writeMetadata(file: File, id: String, name: String, mime: String, size: Long) {
         val output = ByteArrayOutputStream()
         DataOutputStream(output).use {
