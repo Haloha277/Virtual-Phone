@@ -177,28 +177,31 @@ class VaultStore(context: Context) {
      */
     fun exportEncryptedBackup(output: java.io.OutputStream, passphrase: CharArray): Int {
         require(passphrase.size >= 10) { "Use a backup passphrase with at least 10 characters" }
-        val entries = list()
-        val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
-        val key = deriveBackupKey(passphrase, salt)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key)
-        val header = DataOutputStream(output)
-        header.write(byteArrayOf(0x44, 0x53, 0x42, 0x4B, 0x31)) // DSBK1
-        header.writeInt(310_000)
-        header.write(salt)
-        header.write(cipher.iv)
-        header.flush()
-        DataOutputStream(CipherOutputStream(output, cipher)).use { encrypted ->
-            encrypted.writeInt(entries.size)
-            entries.forEach { entry ->
-                encrypted.writeUTF(entry.name)
-                encrypted.writeUTF(entry.mimeType)
-                encrypted.writeLong(entry.bytes)
-                openContentInputStream(entry.id).use { source -> source.copyTo(encrypted, bufferSize) }
+        try {
+            val entries = list()
+            val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+            val key = deriveBackupKey(passphrase, salt)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            val header = DataOutputStream(output)
+            header.write(byteArrayOf(0x44, 0x53, 0x42, 0x4B, 0x31)) // DSBK1
+            header.writeInt(310_000)
+            header.write(salt)
+            header.write(cipher.iv)
+            header.flush()
+            DataOutputStream(CipherOutputStream(output, cipher)).use { encrypted ->
+                encrypted.writeInt(entries.size)
+                entries.forEach { entry ->
+                    encrypted.writeUTF(entry.name)
+                    encrypted.writeUTF(entry.mimeType)
+                    encrypted.writeLong(entry.bytes)
+                    openContentInputStream(entry.id).use { source -> source.copyTo(encrypted, bufferSize) }
+                }
             }
+            return entries.size
+        } finally {
+            passphrase.fill('\u0000')
         }
-        passphrase.fill('\u0000')
-        return entries.size
     }
 
     /**
