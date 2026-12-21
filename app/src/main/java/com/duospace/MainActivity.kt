@@ -156,15 +156,17 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
         }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
+        if (uri != null) scope.launch {
             runCatching {
-                val name = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
-                    val index = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                    if (c.moveToFirst() && index >= 0) c.getString(index) else "private-file"
-                } ?: "private-file"
-                val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
-                val input = context.contentResolver.openInputStream(uri) ?: error("Unable to read file")
-                withContext(Dispatchers.IO) { store.add(name, input, mime) }
+                withContext(Dispatchers.IO) {
+                    val name = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                        val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                        if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else "private-file"
+                    } ?: "private-file"
+                    val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                    val input = context.contentResolver.openInputStream(uri) ?: error("Unable to read file")
+                    store.add(name, input, mime)
+                }
                 entries = withContext(Dispatchers.IO) { store.list() }
                 message = "File encrypted and added to your space"
             }.onFailure { message = it.message ?: "Import failed" }
