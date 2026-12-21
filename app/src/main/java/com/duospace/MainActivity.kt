@@ -164,21 +164,27 @@ private fun DuoSpaceApp(incomingShareUri: Uri?, onShareHandled: () -> Unit) {
             }.onFailure { message = it.message ?: "Export failed" }
         }
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) scope.launch {
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) scope.launch {
             runCatching {
-                withContext(Dispatchers.IO) {
-                    val name = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                        val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                        if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else "private-file"
-                    } ?: "private-file"
-                    val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
-                    val input = context.contentResolver.openInputStream(uri) ?: error("Unable to read file")
-                    store.importFile(name, input, mime)
+                val importedCount = withContext(Dispatchers.IO) {
+                    var count = 0
+                    uris.forEach { uri ->
+                        val name = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                            val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                            if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else "private-file"
+                        } ?: "private-file"
+                        val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                        val input = context.contentResolver.openInputStream(uri) ?: error("Unable to read $name")
+                        store.importFile(name, input, mime)
+                        count++
+                    }
+                    count
                 }
                 entries = withContext(Dispatchers.IO) { store.items() }
-                message = "File encrypted and added to your space"
-                if (notificationsEnabled) PrivateNotifications.post(context, "A file was securely added to your private space.")
+                message = if (importedCount == 1) "File encrypted and added to your space"
+                    else "$importedCount files encrypted and added to your space"
+                if (notificationsEnabled) PrivateNotifications.post(context, "$importedCount file(s) securely added to your private space.")
             }.onFailure { message = it.message ?: "Import failed" }
         }
     }
