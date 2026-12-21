@@ -3,16 +3,24 @@
 A native Android private-space companion built with Kotlin and Jetpack Compose.
 
 ## Current features
-- Private vault with AES-256-GCM file encryption backed by Android Keystore.
-- Device credential / biometric authentication.
-- Dedicated WireGuard VPN client screen, powered by the official embeddable WireGuard tunnel library.
-- Dark, responsive Compose interface with Home, Vault, VPN, and Settings sections.
+- Private Space-style entry flow with device credential / biometric unlock and automatic lock when the app leaves the foreground.
+- Encrypted file vault using streaming AES-256-GCM encryption backed by Android Keystore; file names and MIME metadata are encrypted separately.
+- Secure notes stored in the same encrypted vault, with protected in-app reading.
+- Search, import, export, and delete for private files.
+- Android share-sheet bridge: share a file from another app to DuoSpace, confirm the import, and store an encrypted copy. Export uses Android's document picker.
+- Opt-in generic notifications that never reveal private file names or contents.
+- Screenshot / recent-app preview protection and explicit backup / device-transfer exclusions.
+- WireGuard private-network client, with Android's VPN consent flow and strict private-route policy.
+- Responsive Jetpack Compose UI with animated navigation and micro-interaction feedback.
+
+## Private Space model
+DuoSpace is designed as a single protected area inside the current Android installation. There is no virtual-device creation, no "Add a device" flow, and no pretend second-phone dashboard. The system file picker and Android share sheet are the controlled bridges between the host apps and the private vault.
 
 ## VPN requirements
 DuoSpace includes a **WireGuard private-network client**, not a public VPN service or VPN server. Import a valid `.conf` profile for a private network you control or are authorized to access. Android displays its standard VPN consent prompt before the tunnel starts. For safety, DuoSpace rejects public routes and internet-wide default routes; it is designed for private-network access, not unrestricted internet tunneling. The imported profile is held in memory for the current app session; import it again after restarting the app.
 
 ## Important Android limitation
-A normal third-party app cannot create a second Android user/profile, install arbitrary APKs into an isolated OS, or transparently clone other apps. Those capabilities require OS/OEM privileges or a supported virtualization environment. DuoSpace does not pretend to provide that functionality; its private vault is an in-app protected space.
+A normal third-party app cannot create a second Android user/profile, install arbitrary APKs into an isolated OS, hide or clone other apps, or intercept all host notifications without privileged/system APIs. Those capabilities require OS/OEM integration. DuoSpace instead provides a genuine app-private encrypted data area and explicit, user-approved bridges.
 
 ## Build
 Open the project in Android Studio (Hedgehog or newer) and let Gradle sync. With Gradle 8.9 and JDK 17 installed, run:
