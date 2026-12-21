@@ -24,6 +24,8 @@ jobs:
           gradle-version: '8.9'
       - name: Build debug APK
         run: gradle assembleDebug
+      - name: Run JVM unit tests
+        run: gradle testDebugUnitTest
       - name: Run Android instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
