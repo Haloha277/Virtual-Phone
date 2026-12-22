@@ -447,12 +447,14 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
                             favoritePackages.clear()
                             favoritePackages.addAll(merged)
                             preferences.edit().putStringSet("launcher_favorites", merged.toSet()).apply()
-                            message = "${packages.size} aplikasi ditambahkan ke layar utama"
+                            message = "${packages.size} shortcut aplikasi ditambahkan"
                             selectedTab = 0
                         },
                         onOpenWorkStore = {
                             runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=")))
+                                val storeIntent = context.packageManager.getLaunchIntentForPackage("com.android.vending")
+                                    ?: Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q="))
+                                context.startActivity(storeIntent)
                             }.onFailure { message = "Play Store Work Profile belum tersedia. Buka Play Store di profil kerja untuk memasang aplikasi." }
                         }
                     )
