@@ -101,10 +101,13 @@ fun PrivateLauncherHomeScreen(
                 Spacer(Modifier.height(26.dp))
                 Text("Aplikasi ruang pribadi", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    favoritePackages.take(4).forEach { packageName ->
-                        FavoritePackageShortcut(packageName, onLaunchPackage)
+                favoritePackages.chunked(4).forEach { rowPackages ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        rowPackages.forEach { packageName ->
+                            FavoritePackageShortcut(packageName, onLaunchPackage)
+                        }
                     }
+                    Spacer(Modifier.height(12.dp))
                 }
             }
             Spacer(Modifier.height(30.dp))
