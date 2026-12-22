@@ -88,7 +88,7 @@ fun DuoSpaceSettingsScreen(
         GroupTitle("BACKUP & RESTORE")
         Column(Modifier.fillMaxWidth().background(SettingsPanel, RoundedCornerShape(18.dp)).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Encrypted, null, tint = SettingsPurple)
+                Icon(Icons.Rounded.Lock, null, tint = SettingsPurple)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Encrypted portable backup", fontWeight = FontWeight.SemiBold)
