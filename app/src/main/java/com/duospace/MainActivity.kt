@@ -259,7 +259,7 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
             onBackground = Color.White, onSurface = Color.White
         )
     ) {
-        if (pendingMoveUris.isNotEmpty()) {
+        if (unlocked && pendingMoveUris.isNotEmpty()) {
             AlertDialog(
                 onDismissRequest = { pendingMoveUris = emptyList() },
                 title = { Text("Hapus file asli?") },
@@ -666,18 +666,20 @@ private fun VaultScreen(
         Text(if (deleteMode) "Hapus file" else "Private vault", fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text(if (deleteMode) "Pilih ikon tempat sampah pada file yang ingin dihapus." else "Encrypted files stored only inside DuoSpace", color = Muted, fontSize = 13.sp)
         Spacer(Modifier.height(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = onImport, modifier = Modifier.weight(1f).height(50.dp),
-                shape = RoundedCornerShape(15.dp)) {
-                Icon(Icons.Rounded.FileOpen, null)
-                Spacer(Modifier.width(6.dp))
-                Text("Import")
-            }
-            OutlinedButton(onClick = { showNoteDialog = true },
-                modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(15.dp)) {
-                Icon(Icons.Rounded.NoteAdd, null)
-                Spacer(Modifier.width(6.dp))
-                Text("New note")
+        if (!deleteMode) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onImport, modifier = Modifier.weight(1f).height(50.dp),
+                    shape = RoundedCornerShape(15.dp)) {
+                    Icon(Icons.Rounded.FileOpen, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Import")
+                }
+                OutlinedButton(onClick = { showNoteDialog = true },
+                    modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(15.dp)) {
+                    Icon(Icons.Rounded.NoteAdd, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("New note")
+                }
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -710,7 +712,7 @@ private fun VaultScreen(
             } else LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 items(visibleEntries, key = { it.id }) { entry ->
                     Row(Modifier.fillMaxWidth().animateContentSize().background(Panel, RoundedCornerShape(16.dp))
-                        .clickable { onOpen(entry) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        .clickable(enabled = !deleteMode) { onOpen(entry) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.InsertDriveFile, null, tint = Purple)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
