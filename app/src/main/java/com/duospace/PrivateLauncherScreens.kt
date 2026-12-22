@@ -47,6 +47,8 @@ fun PrivateLauncherHomeScreen(
     onVault: () -> Unit,
     onVpn: () -> Unit,
     onAddApps: () -> Unit,
+    favoritePackages: List<String>,
+    onLaunchPackage: (String) -> Unit,
     onImportFiles: () -> Unit,
     onSettings: () -> Unit,
     onExit: () -> Unit
@@ -88,9 +90,39 @@ fun PrivateLauncherHomeScreen(
                 LauncherApp("▤", "Catatan", false, onVault)
                 LauncherApp("◈", "File", false, onVault)
             }
+            if (favoritePackages.isNotEmpty()) {
+                Spacer(Modifier.height(26.dp))
+                Text("Aplikasi ruang pribadi", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    favoritePackages.take(4).forEach { packageName ->
+                        FavoritePackageShortcut(packageName, onLaunchPackage)
+                    }
+                }
+            }
             Spacer(Modifier.height(30.dp))
             Text("$count file tersimpan di ruang pribadi", color = Color.White.copy(alpha = .72f), fontSize = 12.sp)
             Spacer(Modifier.height(32.dp))
+        }
+    }
+}
+
+@Composable
+private fun FavoritePackageShortcut(packageName: String, onLaunch: (String) -> Unit) {
+    val context = LocalContext.current
+    val app = remember(packageName) {
+        runCatching {
+            val info = context.packageManager.getApplicationInfo(packageName, 0)
+            Triple(context.packageManager.getApplicationLabel(info).toString(),
+                context.packageManager.getApplicationIcon(info), context.packageManager.getLaunchIntentForPackage(packageName) != null)
+        }.getOrNull()
+    }
+    if (app != null) {
+        Column(Modifier.width(66.dp).clickable(enabled = app.third) { onLaunch(packageName) },
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(app.second.toBitmap(96, 96).asImageBitmap(), contentDescription = app.first, modifier = Modifier.size(58.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(app.first, color = Color.White, fontSize = 10.sp, maxLines = 1)
         }
     }
 }
