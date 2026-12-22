@@ -1,11 +1,18 @@
 package com.duospace
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.UUID
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -116,6 +123,53 @@ class VaultStoreInstrumentedTest {
                 store.restoreEncryptedBackup(ByteArrayInputStream(backup.toByteArray()), "incorrect passphrase".toCharArray())
             }
         } finally { store.delete(id) }
+    }
+
+
+    @Test
+    fun legacyVaultEntriesUsePlaintextSizeInPortableBackup() {
+        val store = VaultStore(context)
+        val legacyKeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val alias = "duospace.vault.aes"
+        val legacyKey = (legacyKeyStore.getKey(alias, null) as? SecretKey) ?: run {
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            generator.init(
+                KeyGenParameterSpec.Builder(
+                    alias,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build()
+            )
+            generator.generateKey()
+        }
+        val legacyName = "731_legacy-backup.txt.vault"
+        val legacyFile = File(context.filesDir, "vault/$legacyName")
+        val original = ByteArray(4096) { (it % 239).toByte() }
+        val encryptor = Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(Cipher.ENCRYPT_MODE, legacyKey)
+        }
+        legacyFile.writeBytes(encryptor.iv + encryptor.doFinal(original))
+        var restoredId: String? = null
+        try {
+            val entry = store.list().first { it.id == legacyName }
+            assertEquals(original.size.toLong(), entry.bytes)
+
+            val backup = java.io.ByteArrayOutputStream()
+            store.exportEncryptedBackup(backup, "legacy portable backup passphrase".toCharArray())
+            store.restoreEncryptedBackup(
+                ByteArrayInputStream(backup.toByteArray()),
+                "legacy portable backup passphrase".toCharArray()
+            )
+            val restored = store.list().first { it.id != legacyName && it.name == "legacy-backup.txt" }
+            restoredId = restored.id
+            assertEquals(original.size.toLong(), restored.bytes)
+            assertArrayEquals(original, store.read(restored.id))
+        } finally {
+            restoredId?.let { store.delete(it) }
+            legacyFile.delete()
+        }
     }
 
 }
