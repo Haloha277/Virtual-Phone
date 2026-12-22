@@ -229,10 +229,11 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
         if (uris.isNotEmpty()) scope.launch {
-            runCatching {
-                val importedCount = withContext(Dispatchers.IO) {
-                    var count = 0
-                    uris.forEach { uri ->
+            val (importedUris, failedCount) = withContext(Dispatchers.IO) {
+                val succeeded = mutableListOf<Uri>()
+                var failed = 0
+                uris.distinct().forEach { uri ->
+                    val result = runCatching {
                         val name = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                             val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
                             if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else "private-file"
@@ -240,16 +241,22 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
                         val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
                         val input = context.contentResolver.openInputStream(uri) ?: error("Unable to read $name")
                         store.importFile(name, input, mime)
-                        count++
                     }
-                    count
+                    if (result.isSuccess) succeeded += uri else failed++
                 }
-                entries = withContext(Dispatchers.IO) { store.items() }
-                message = if (importedCount == 1) "File encrypted and added to your space"
-                    else "$importedCount files encrypted and added to your space"
-                pendingMoveUris = uris
-                if (notificationsEnabled) PrivateNotifications.post(context, "$importedCount file(s) securely added to your private space.")
-            }.onFailure { message = it.message ?: "Import failed" }
+                succeeded to failed
+            }
+            entries = withContext(Dispatchers.IO) { store.items() }
+            pendingMoveUris = importedUris
+            message = when {
+                importedUris.isEmpty() -> "Tidak ada file berhasil diimpor. $failedCount file gagal."
+                failedCount == 0 && importedUris.size == 1 -> "File berhasil dienkripsi dan ditambahkan ke DuoSpace."
+                failedCount == 0 -> "${importedUris.size} file berhasil dienkripsi dan ditambahkan ke DuoSpace."
+                else -> "${importedUris.size} file berhasil dienkripsi; $failedCount file gagal. Hanya file yang berhasil diimpor yang ditawarkan untuk dihapus dari lokasi asal."
+            }
+            if (notificationsEnabled && importedUris.isNotEmpty()) {
+                PrivateNotifications.post(context, "${importedUris.size} file securely added to your private space.")
+            }
         }
     }
 
