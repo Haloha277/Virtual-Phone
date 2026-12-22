@@ -126,6 +126,40 @@ class VaultStoreInstrumentedTest {
 
 
     @Test
+    fun damagedAndTruncatedBackupsRollbackAllRestoredEntries() {
+        val store = VaultStore(context)
+        val sourceId = store.add("rollback-source.txt", "rollback payload".toByteArray())
+        try {
+            val backup = java.io.ByteArrayOutputStream()
+            store.exportEncryptedBackup(backup, "rollback backup passphrase".toCharArray())
+            val validArchive = backup.toByteArray()
+            val existingIds = store.list().map { it.id }.toSet()
+
+            val damagedArchive = validArchive.copyOf().also { bytes ->
+                bytes[bytes.lastIndex] = (bytes.last().toInt() xor 0x01).toByte()
+            }
+            assertThrows(Exception::class.java) {
+                store.restoreEncryptedBackup(
+                    ByteArrayInputStream(damagedArchive),
+                    "rollback backup passphrase".toCharArray()
+                )
+            }
+            assertEquals(existingIds, store.list().map { it.id }.toSet())
+
+            val truncatedArchive = validArchive.copyOf(validArchive.size - 5)
+            assertThrows(Exception::class.java) {
+                store.restoreEncryptedBackup(
+                    ByteArrayInputStream(truncatedArchive),
+                    "rollback backup passphrase".toCharArray()
+                )
+            }
+            assertEquals(existingIds, store.list().map { it.id }.toSet())
+        } finally {
+            store.delete(sourceId)
+        }
+    }
+
+    @Test
     fun legacyVaultEntriesUsePlaintextSizeInPortableBackup() {
         val store = VaultStore(context)
         val legacyKeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
