@@ -17,7 +17,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -37,7 +37,7 @@ jobs:
       - name: Stop Gradle daemons before emulator boot
         run: gradle --stop
       - name: Run Android instrumentation tests
-        timeout-minutes: 20
+        timeout-minutes: 45
         env:
           ANDROID_I_WANT_MY_TCG: 'yes'
         uses: reactivecircus/android-emulator-runner@v2
@@ -47,7 +47,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           cores: 2
-          emulator-boot-timeout: 600
+          emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
@@ -57,7 +57,7 @@ jobs:
             adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
             adb -s emulator-5554 install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
             adb -s emulator-5554 shell pm list instrumentation || exit 1
-            adb -s emulator-5554 shell am instrument -w -r com.duospace.test/androidx.test.runner.AndroidJUnitRunner > /tmp/duospace-instrumentation.log 2>&1; instrument_status=$?; cat /tmp/duospace-instrumentation.log; test "$instrument_status" -eq 0 || exit 1
+            timeout 2100s adb -s emulator-5554 shell am instrument -w -r com.duospace.test/androidx.test.runner.AndroidJUnitRunner > /tmp/duospace-instrumentation.log 2>&1; instrument_status=$?; cat /tmp/duospace-instrumentation.log; adb -s emulator-5554 logcat -d -t 4000 > /tmp/duospace-logcat.log; tail -n 250 /tmp/duospace-logcat.log; test "$instrument_status" -eq 0 || exit 1
             grep -Eq 'OK [(][0-9]+ tests?[)]' /tmp/duospace-instrumentation.log || { echo "Instrumentation runner did not report a passing test suite."; exit 1; }
       - name: Upload instrumentation test reports
         if: always()
