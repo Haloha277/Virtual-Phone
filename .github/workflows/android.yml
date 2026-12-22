@@ -60,7 +60,7 @@ jobs:
             adb -s emulator-5554 logcat -c
             adb -s emulator-5554 logcat -v threadtime > /tmp/duospace-live-logcat.log 2>&1 &
             logcat_pid=$!
-            timeout 2100s adb -s emulator-5554 shell am instrument -w -r -e log true com.duospace.test/androidx.test.runner.AndroidJUnitRunner > /tmp/duospace-instrumentation.log 2>&1; instrument_status=$?
+            timeout 300s adb -s emulator-5554 shell am instrument -w -r -e log true com.duospace.test/androidx.test.runner.AndroidJUnitRunner > /tmp/duospace-instrumentation.log 2>&1; instrument_status=$?
             kill "$logcat_pid" 2>/dev/null || true
             cat /tmp/duospace-instrumentation.log
             tail -n 400 /tmp/duospace-live-logcat.log
