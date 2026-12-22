@@ -430,6 +430,11 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
                                 .onFailure { message = "Aplikasi tidak dapat dibuka di profil ini." }
                             else message = "Aplikasi belum tersedia di Work Profile."
                         },
+                        onRemovePackage = { packageName ->
+                            favoritePackages.remove(packageName)
+                            preferences.edit().putStringSet("launcher_favorites", favoritePackages.toSet()).apply()
+                            message = "Shortcut dihapus dari layar DuoSpace"
+                        },
                         onImportFiles = { picker.launch(arrayOf("*/*")) },
                         onSettings = { selectedTab = 3 },
                         onExit = {
