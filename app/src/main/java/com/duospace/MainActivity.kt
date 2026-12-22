@@ -129,6 +129,7 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var selectedTab by remember { mutableStateOf(0) }
+    var deleteMode by remember { mutableStateOf(false) }
     val favoritePackages = remember {
         mutableStateListOf<String>().apply {
             addAll(preferences.getStringSet("launcher_favorites", emptySet()).orEmpty())
@@ -390,7 +391,8 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
                     when (tab) {
                     0 -> PrivateLauncherHomeScreen(
                         entries.size, Modifier.padding(padding),
-                        onVault = { selectedTab = 1 },
+                        onVault = { deleteMode = false; selectedTab = 1 },
+                        onDeleteFiles = { deleteMode = true; selectedTab = 1 },
                         onVpn = { selectedTab = 2 },
                         onAddApps = { selectedTab = 4 },
                         favoritePackages = favoritePackages,
@@ -429,6 +431,7 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
                     1 -> VaultScreen(
                         entries,
                         Modifier.padding(padding),
+                        deleteMode = deleteMode,
                         onImport = { picker.launch(arrayOf("*/*")) },
                         onCreateNote = { title, body ->
                             scope.launch {
@@ -449,6 +452,7 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
                             }
                         },
                         onOpen = { entry ->
+                            deleteMode = false
                             if (entry.mimeType == "text/plain" && entry.name.endsWith(".note")) {
                                 scope.launch {
                                     runCatching {
@@ -617,6 +621,7 @@ private fun HomeTile(title: String, subtitle: String, icon: androidx.compose.ui.
 private fun VaultScreen(
     entries: List<VaultEntry>,
     modifier: Modifier,
+    deleteMode: Boolean,
     onImport: () -> Unit,
     onCreateNote: (String, String) -> Unit,
     onDelete: (String) -> Unit,
@@ -626,11 +631,12 @@ private fun VaultScreen(
     var noteTitle by remember { mutableStateOf("") }
     var noteBody by remember { mutableStateOf("") }
     var searchQuery by remember { mutableStateOf("") }
+    var pendingDelete by remember { mutableStateOf<VaultEntry?>(null) }
     val visibleEntries = entries.filter { it.name.contains(searchQuery, ignoreCase = true) }
     Column(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(20.dp))
-        Text("Private vault", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text("Encrypted files stored only inside DuoSpace", color = Muted, fontSize = 13.sp)
+        Text(if (deleteMode) "Hapus file" else "Private vault", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text(if (deleteMode) "Pilih ikon tempat sampah pada file yang ingin dihapus." else "Encrypted files stored only inside DuoSpace", color = Muted, fontSize = 13.sp)
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(onClick = onImport, modifier = Modifier.weight(1f).height(50.dp),
@@ -683,13 +689,28 @@ private fun VaultScreen(
                             Text(entry.name, fontWeight = FontWeight.Medium, maxLines = 1)
                             Text(entry.readableSize, color = Muted, fontSize = 11.sp)
                         }
-                        IconButton(onClick = { onDelete(entry.id) }) {
-                            Icon(Icons.Rounded.DeleteOutline, null, tint = Muted)
+                        IconButton(onClick = { pendingDelete = entry }) {
+                            Icon(Icons.Rounded.DeleteOutline, null, tint = if (deleteMode) Color(0xFFFF8A80) else Muted)
                         }
                     }
                 }
             }
         }
+    }
+    if (pendingDelete != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Hapus file?") },
+            text = { Text("${pendingDelete!!.name} akan dihapus permanen dari vault DuoSpace. Tindakan ini tidak dapat dibatalkan.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val target = pendingDelete!!
+                    pendingDelete = null
+                    onDelete(target.id)
+                }) { Text("Hapus", color = Color(0xFFFF8A80)) }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Batal") } }
+        )
     }
     if (showNoteDialog) {
         AlertDialog(
