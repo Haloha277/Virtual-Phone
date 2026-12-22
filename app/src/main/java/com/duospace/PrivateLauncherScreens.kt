@@ -47,6 +47,8 @@ fun PrivateLauncherHomeScreen(
     onVault: () -> Unit,
     onVpn: () -> Unit,
     onAddApps: () -> Unit,
+    onImportFiles: () -> Unit,
+    onSettings: () -> Unit,
     onExit: () -> Unit
 ) {
     val now = remember { Date() }
@@ -71,7 +73,7 @@ fun PrivateLauncherHomeScreen(
                 color = Color.White, fontSize = 17.sp)
             Spacer(Modifier.height(72.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                LauncherAction("Pindahkan", "file", Icons.Rounded.FileOpen, Modifier.weight(1f), onVault)
+                LauncherAction("Pindahkan", "file", Icons.Rounded.FileOpen, Modifier.weight(1f), onImportFiles)
                 LauncherAction("Hapus", "file", Icons.Rounded.DeleteOutline, Modifier.weight(1f), onVault)
             }
             Spacer(Modifier.height(38.dp))
@@ -79,7 +81,7 @@ fun PrivateLauncherHomeScreen(
                 LauncherApp("+", "Tambah", true, onAddApps)
                 LauncherApp("▣", "Vault", false, onVault)
                 LauncherApp("◉", "VPN", false, onVpn)
-                LauncherApp("⚙", "Pengaturan", false, onExit)
+                LauncherApp("⚙", "Pengaturan", false, onSettings)
             }
             Spacer(Modifier.height(30.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
