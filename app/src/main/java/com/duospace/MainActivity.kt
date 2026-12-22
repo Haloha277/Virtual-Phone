@@ -383,7 +383,30 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
             ) { padding ->
                 AnimatedContent(targetState = selectedTab, label = "main-navigation") { tab ->
                     when (tab) {
-                    0 -> HomeScreen(entries.size, Modifier.padding(padding), onVault = { selectedTab = 1 }, onVpn = { selectedTab = 2 })
+                    0 -> PrivateLauncherHomeScreen(entries.size, Modifier.padding(padding), onVault = { selectedTab = 1 }, onVpn = { selectedTab = 2 }, onAddApps = { selectedTab = 4 })
+                    4 -> AddAppsScreen(
+                        modifier = Modifier.padding(padding),
+                        onClose = { selectedTab = 0 },
+                        onAddSelected = { packages ->
+                            val added = mutableListOf<String>()
+                            val failed = mutableListOf<String>()
+                            packages.forEach { packageName ->
+                                runCatching {
+                                    check(profileController.canInstallExistingPackages()) {
+                                        "Android tidak mengizinkan pemasangan lintas profil pada konfigurasi perangkat ini. Pasang aplikasi secara terpisah melalui Play Store di Work Profile."
+                                    }
+                                    check(profileController.installExistingPackage(packageName)) { "Android tidak memasang $packageName" }
+                                    added += packageName
+                                }.onFailure { failed += it.message ?: packageName }
+                            }
+                            message = when {
+                                added.isNotEmpty() && failed.isEmpty() -> "${added.size} aplikasi ditambahkan"
+                                added.isNotEmpty() -> "${added.size} berhasil; ${failed.size} gagal"
+                                else -> failed.firstOrNull() ?: "Pilih aplikasi terlebih dahulu"
+                            }
+                            if (added.isNotEmpty()) selectedTab = 0
+                        }
+                    )
                     1 -> VaultScreen(
                         entries,
                         Modifier.padding(padding),
