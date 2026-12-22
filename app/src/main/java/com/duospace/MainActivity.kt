@@ -103,6 +103,7 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
     val preferences = remember { context.getSharedPreferences("duospace_preferences", android.content.Context.MODE_PRIVATE) }
     var notificationsEnabled by remember { mutableStateOf(preferences.getBoolean("private_notifications", false)) }
     var message by remember { mutableStateOf<String?>(null) }
+    var pendingMoveUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notificationsEnabled = granted
         preferences.edit().putBoolean("private_notifications", granted).apply()
@@ -246,6 +247,7 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
                 entries = withContext(Dispatchers.IO) { store.items() }
                 message = if (importedCount == 1) "File encrypted and added to your space"
                     else "$importedCount files encrypted and added to your space"
+                pendingMoveUris = uris
                 if (notificationsEnabled) PrivateNotifications.post(context, "$importedCount file(s) securely added to your private space.")
             }.onFailure { message = it.message ?: "Import failed" }
         }
@@ -257,6 +259,32 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
             onBackground = Color.White, onSurface = Color.White
         )
     ) {
+        if (pendingMoveUris.isNotEmpty()) {
+            AlertDialog(
+                onDismissRequest = { pendingMoveUris = emptyList() },
+                title = { Text("Hapus file asli?") },
+                text = { Text("Salinan terenkripsi sudah tersimpan di DuoSpace. Jika diizinkan penyedia file, DuoSpace dapat menghapus file asli agar proses pemindahan selesai. Jika ditolak, file asli tetap ada.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val originals = pendingMoveUris
+                        pendingMoveUris = emptyList()
+                        scope.launch {
+                            val deleted = withContext(Dispatchers.IO) {
+                                originals.count { uri ->
+                                    runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                                        .getOrDefault(false)
+                                }
+                            }
+                            message = if (deleted == originals.size) "File berhasil dipindahkan: salinan terenkripsi tersimpan dan file asli dihapus."
+                                else "$deleted dari ${originals.size} file asli dihapus. Salinan terenkripsi tetap aman; file yang ditolak penyedia tetap berada di lokasi asal."
+                        }
+                    }) { Text("Hapus file asli") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingMoveUris = emptyList(); message = "Salinan terenkripsi tersimpan. File asli tidak dihapus." }) { Text("Biarkan asli") }
+                }
+            )
+        }
         if (!unlocked) {
             LockScreen(
                 onUnlock = {
