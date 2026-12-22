@@ -34,21 +34,21 @@ jobs:
         run: gradle testDebugUnitTest
       - name: Build instrumentation APK
         run: gradle assembleDebugAndroidTest
+      - name: Stop Gradle daemons before emulator boot
+        run: gradle --stop
       - name: Run Android instrumentation tests
-        timeout-minutes: 15
+        timeout-minutes: 20
         env:
           ANDROID_I_WANT_MY_TCG: 'yes'
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 34
           target: google_apis
           arch: x86_64
-          profile: pixel_2
+          profile: pixel_6
           cores: 2
-          ram-size: 2048M
-          heap-size: 512M
           emulator-boot-timeout: 600
-          emulator-options: -no-window -gpu off -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
             set -euo pipefail
@@ -59,11 +59,11 @@ jobs:
             adb -s emulator-5554 install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb -s emulator-5554 shell pm list instrumentation
             test_output="$(adb -s emulator-5554 shell am instrument -w -r com.duospace.test/androidx.test.runner.AndroidJUnitRunner 2>&1)" || {
-              printf '%s\\n' "$test_output"
+              printf '%s\n' "$test_output"
               exit 1
             }
-            printf '%s\\n' "$test_output"
-            printf '%s\\n' "$test_output" | grep -Eq 'OK \\([0-9]+ tests?\\)' || {
+            printf '%s\n' "$test_output"
+            printf '%s\n' "$test_output" | grep -Eq 'OK \([0-9]+ tests?\)' || {
               echo "Instrumentation runner did not report a passing test suite."
               exit 1
             }
