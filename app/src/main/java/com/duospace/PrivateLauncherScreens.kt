@@ -219,7 +219,7 @@ fun AddAppsScreen(
             if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Clear, null, tint = Color.White) }
         }
         Spacer(Modifier.height(24.dp))
-        Text("Daftar ini menampilkan aplikasi yang sudah terpasang di profil DuoSpace. Untuk memasang aplikasi lain, buka Play Store di Work Profile. Aplikasi akan memiliki data dan login terpisah.",
+        Text("Daftar ini hanya menampilkan aplikasi yang tersedia pada profil Android tempat DuoSpace sedang berjalan. Memilih aplikasi membuat shortcut, bukan menyalin aplikasi atau datanya ke profil lain. Untuk instalasi terpisah, buka Play Store dari Work Profile.",
             color = Color(0xFF9B9B9B), fontSize = 12.sp, lineHeight = 17.sp)
         Spacer(Modifier.height(16.dp))
         Row(Modifier.weight(1f)) {
@@ -253,7 +253,7 @@ fun AddAppsScreen(
         Spacer(Modifier.height(12.dp))
         Button(onClick = { onAddSelected(selected.toList()) }, enabled = selected.isNotEmpty(),
             modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp)) {
-            Text("Tambahkan ke layar utama (${selected.size})")
+            Text("Tambahkan shortcut (${selected.size})")
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onOpenWorkStore, modifier = Modifier.fillMaxWidth().height(46.dp),
