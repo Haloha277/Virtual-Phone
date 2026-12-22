@@ -45,6 +45,7 @@ fun PrivateLauncherHomeScreen(
     count: Int,
     modifier: Modifier,
     onVault: () -> Unit,
+    onDeleteFiles: () -> Unit,
     onVpn: () -> Unit,
     onAddApps: () -> Unit,
     favoritePackages: List<String>,
@@ -53,7 +54,13 @@ fun PrivateLauncherHomeScreen(
     onSettings: () -> Unit,
     onExit: () -> Unit
 ) {
-    val now = remember { Date() }
+    var now by remember { mutableStateOf(Date()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(30_000)
+            now = Date()
+        }
+    }
     val time = SimpleDateFormat("HH.mm", Locale.getDefault()).format(now)
     val date = SimpleDateFormat("EEE, d MMM", Locale("id", "ID")).format(now)
     Box(
@@ -76,7 +83,7 @@ fun PrivateLauncherHomeScreen(
             Spacer(Modifier.height(72.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 LauncherAction("Pindahkan", "file", Icons.Rounded.FileOpen, Modifier.weight(1f), onImportFiles)
-                LauncherAction("Hapus", "file", Icons.Rounded.DeleteOutline, Modifier.weight(1f), onVault)
+                LauncherAction("Hapus", "file", Icons.Rounded.DeleteOutline, Modifier.weight(1f), onDeleteFiles)
             }
             Spacer(Modifier.height(38.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
