@@ -369,21 +369,21 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
                 containerColor = Ink,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 bottomBar = {
-                    NavigationBar(containerColor = Panel) {
-                        NavigationBarItem(selectedTab == 0, { selectedTab = 0 },
-                            icon = { Icon(Icons.Rounded.GridView, null) }, label = { Text("Home") })
-                        NavigationBarItem(selectedTab == 1, { selectedTab = 1 },
-                            icon = { Icon(Icons.Rounded.Folder, null) }, label = { Text("Vault") })
-                        NavigationBarItem(selectedTab == 2, { selectedTab = 2 },
-                            icon = { Icon(Icons.Rounded.VpnKey, null) }, label = { Text("VPN") })
-                        NavigationBarItem(selectedTab == 3, { selectedTab = 3 },
-                            icon = { Icon(Icons.Rounded.Settings, null) }, label = { Text("Settings") })
+                    if (selectedTab != 0 && selectedTab != 4) {
+                        NavigationBar(containerColor = Panel) {
+                            NavigationBarItem(selectedTab == 1, { selectedTab = 1 },
+                                icon = { Icon(Icons.Rounded.Folder, null) }, label = { Text("Vault") })
+                            NavigationBarItem(selectedTab == 2, { selectedTab = 2 },
+                                icon = { Icon(Icons.Rounded.VpnKey, null) }, label = { Text("VPN") })
+                            NavigationBarItem(selectedTab == 3, { selectedTab = 3 },
+                                icon = { Icon(Icons.Rounded.Settings, null) }, label = { Text("Settings") })
+                        }
                     }
                 }
             ) { padding ->
                 AnimatedContent(targetState = selectedTab, label = "main-navigation") { tab ->
                     when (tab) {
-                    0 -> PrivateLauncherHomeScreen(entries.size, Modifier.padding(padding), onVault = { selectedTab = 1 }, onVpn = { selectedTab = 2 }, onAddApps = { selectedTab = 4 })
+                    0 -> PrivateLauncherHomeScreen(entries.size, Modifier.padding(padding), onVault = { selectedTab = 1 }, onVpn = { selectedTab = 2 }, onAddApps = { selectedTab = 4 }, onExit = { unlocked = false })
                     4 -> AddAppsScreen(
                         modifier = Modifier.padding(padding),
                         onClose = { selectedTab = 0 },
