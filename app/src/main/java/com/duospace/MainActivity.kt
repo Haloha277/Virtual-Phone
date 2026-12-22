@@ -129,6 +129,11 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var selectedTab by remember { mutableStateOf(0) }
+    val favoritePackages = remember {
+        mutableStateListOf<String>().apply {
+            addAll(preferences.getStringSet("launcher_favorites", emptySet()).orEmpty())
+        }
+    }
     var pendingExportId by remember { mutableStateOf<String?>(null) }
     val vpnController = remember { WireGuardController(context) }
     val scope = rememberCoroutineScope()
@@ -383,28 +388,35 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
             ) { padding ->
                 AnimatedContent(targetState = selectedTab, label = "main-navigation") { tab ->
                     when (tab) {
-                    0 -> PrivateLauncherHomeScreen(entries.size, Modifier.padding(padding), onVault = { selectedTab = 1 }, onVpn = { selectedTab = 2 }, onAddApps = { selectedTab = 4 }, onExit = { unlocked = false })
+                    0 -> PrivateLauncherHomeScreen(
+                        entries.size, Modifier.padding(padding),
+                        onVault = { selectedTab = 1 },
+                        onVpn = { selectedTab = 2 },
+                        onAddApps = { selectedTab = 4 },
+                        onImportFiles = { picker.launch(arrayOf("*/*")) },
+                        onSettings = { selectedTab = 3 },
+                        onExit = {
+                            unlocked = false
+                            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            runCatching { context.startActivity(home) }
+                        }
+                    )
                     4 -> AddAppsScreen(
                         modifier = Modifier.padding(padding),
                         onClose = { selectedTab = 0 },
                         onAddSelected = { packages ->
-                            val added = mutableListOf<String>()
-                            val failed = mutableListOf<String>()
-                            packages.forEach { packageName ->
-                                runCatching {
-                                    check(profileController.canInstallExistingPackages()) {
-                                        "Android tidak mengizinkan pemasangan lintas profil pada konfigurasi perangkat ini. Pasang aplikasi secara terpisah melalui Play Store di Work Profile."
-                                    }
-                                    check(profileController.installExistingPackage(packageName)) { "Android tidak memasang $packageName" }
-                                    added += packageName
-                                }.onFailure { failed += it.message ?: packageName }
-                            }
-                            message = when {
-                                added.isNotEmpty() && failed.isEmpty() -> "${added.size} aplikasi ditambahkan"
-                                added.isNotEmpty() -> "${added.size} berhasil; ${failed.size} gagal"
-                                else -> failed.firstOrNull() ?: "Pilih aplikasi terlebih dahulu"
-                            }
-                            if (added.isNotEmpty()) selectedTab = 0
+                            val merged = (favoritePackages + packages).distinct().take(60)
+                            favoritePackages.clear()
+                            favoritePackages.addAll(merged)
+                            preferences.edit().putStringSet("launcher_favorites", merged.toSet()).apply()
+                            message = "${packages.size} aplikasi ditambahkan ke layar utama"
+                            selectedTab = 0
+                        },
+                        onOpenWorkStore = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=")))
+                            }.onFailure { message = "Play Store Work Profile belum tersedia. Buka Play Store di profil kerja untuk memasang aplikasi." }
                         }
                     )
                     1 -> VaultScreen(
