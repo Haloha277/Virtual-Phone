@@ -65,7 +65,10 @@ jobs:
             cat /tmp/duospace-instrumentation.log
             tail -n 400 /tmp/duospace-live-logcat.log
             test "$instrument_status" -eq 0 || exit 1
-            grep -Eq 'OK [(][0-9]+ tests?[)]' /tmp/duospace-instrumentation.log || { echo "Instrumentation runner did not report a passing test suite."; exit 1; }
+            expected_tests=$(sed -n 's/^INSTRUMENTATION_STATUS: numtests=//p' /tmp/duospace-instrumentation.log | head -n 1)
+            passed_tests=$(grep -c '^INSTRUMENTATION_STATUS_CODE: 0$' /tmp/duospace-instrumentation.log || true)
+            grep -q '^INSTRUMENTATION_CODE: -1$' /tmp/duospace-instrumentation.log || { echo "Instrumentation runner did not report successful completion."; exit 1; }
+            test "$passed_tests" -eq "$expected_tests" || { echo "Expected $expected_tests passing tests, got $passed_tests."; exit 1; }
       - name: Upload instrumentation test reports
         if: always()
         uses: actions/upload-artifact@v4
