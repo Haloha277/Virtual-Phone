@@ -132,7 +132,8 @@ private data class PickerApp(val label: String, val packageName: String, val ico
 fun AddAppsScreen(
     modifier: Modifier,
     onClose: () -> Unit,
-    onAddSelected: (List<String>) -> Unit
+    onAddSelected: (List<String>) -> Unit,
+    onOpenWorkStore: () -> Unit
 ) {
     val context = LocalContext.current
     val packageManager = context.packageManager
@@ -176,7 +177,7 @@ fun AddAppsScreen(
             if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Clear, null, tint = Color.White) }
         }
         Spacer(Modifier.height(24.dp))
-        Text("Pilih aplikasi yang tersedia di profil ini. Android mungkin mengharuskan aplikasi dipasang ulang dari Play Store di Work Profile; data dan sesi login tidak disalin.",
+        Text("Daftar ini menampilkan aplikasi yang sudah terpasang di profil DuoSpace. Untuk memasang aplikasi lain, buka Play Store di Work Profile. Aplikasi akan memiliki data dan login terpisah.",
             color = Color(0xFF9B9B9B), fontSize = 12.sp, lineHeight = 17.sp)
         Spacer(Modifier.height(16.dp))
         Row(Modifier.weight(1f)) {
@@ -210,7 +211,14 @@ fun AddAppsScreen(
         Spacer(Modifier.height(12.dp))
         Button(onClick = { onAddSelected(selected.toList()) }, enabled = selected.isNotEmpty(),
             modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp)) {
-            Text("Tambahkan (${selected.size})")
+            Text("Tambahkan ke layar utama (${selected.size})")
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onOpenWorkStore, modifier = Modifier.fillMaxWidth().height(46.dp),
+            shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+            Icon(Icons.Rounded.Shop, null)
+            Spacer(Modifier.width(8.dp))
+            Text("Buka Play Store Work Profile")
         }
         Spacer(Modifier.height(10.dp))
     }
