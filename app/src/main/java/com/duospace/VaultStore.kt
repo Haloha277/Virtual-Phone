@@ -248,7 +248,7 @@ class VaultStore(context: Context) {
             return created.size
         } catch (error: Exception) {
             created.forEach { runCatching { delete(it) } }
-            val authenticationFailure = generateSequence(error) { it.cause }
+            val authenticationFailure = generateSequence<Throwable>(error) { it.cause }
                 .any { it is javax.crypto.AEADBadTagException }
             if (authenticationFailure) throw IllegalArgumentException("Incorrect passphrase or damaged backup", error)
             throw error
