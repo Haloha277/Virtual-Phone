@@ -393,6 +393,13 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
                         onVault = { selectedTab = 1 },
                         onVpn = { selectedTab = 2 },
                         onAddApps = { selectedTab = 4 },
+                        favoritePackages = favoritePackages,
+                        onLaunchPackage = { packageName ->
+                            val launch = context.packageManager.getLaunchIntentForPackage(packageName)
+                            if (launch != null) runCatching { context.startActivity(launch) }
+                                .onFailure { message = "Aplikasi tidak dapat dibuka di profil ini." }
+                            else message = "Aplikasi belum tersedia di Work Profile."
+                        },
                         onImportFiles = { picker.launch(arrayOf("*/*")) },
                         onSettings = { selectedTab = 3 },
                         onExit = {
