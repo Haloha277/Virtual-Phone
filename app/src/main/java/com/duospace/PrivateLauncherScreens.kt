@@ -6,6 +6,7 @@ import android.graphics.drawable.Drawable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -50,6 +51,7 @@ fun PrivateLauncherHomeScreen(
     onAddApps: () -> Unit,
     favoritePackages: List<String>,
     onLaunchPackage: (String) -> Unit,
+    onRemovePackage: (String) -> Unit,
     onImportFiles: () -> Unit,
     onSettings: () -> Unit,
     onExit: () -> Unit
@@ -104,7 +106,7 @@ fun PrivateLauncherHomeScreen(
                 favoritePackages.chunked(4).forEach { rowPackages ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         rowPackages.forEach { packageName ->
-                            FavoritePackageShortcut(packageName, onLaunchPackage)
+                            FavoritePackageShortcut(packageName, onLaunchPackage, onRemovePackage)
                         }
                     }
                     Spacer(Modifier.height(12.dp))
@@ -118,7 +120,7 @@ fun PrivateLauncherHomeScreen(
 }
 
 @Composable
-private fun FavoritePackageShortcut(packageName: String, onLaunch: (String) -> Unit) {
+private fun FavoritePackageShortcut(packageName: String, onLaunch: (String) -> Unit, onRemove: (String) -> Unit) {
     val context = LocalContext.current
     val app = remember(packageName) {
         runCatching {
@@ -128,7 +130,7 @@ private fun FavoritePackageShortcut(packageName: String, onLaunch: (String) -> U
         }.getOrNull()
     }
     if (app != null) {
-        Column(Modifier.width(66.dp).clickable(enabled = app.third) { onLaunch(packageName) },
+        Column(Modifier.width(66.dp).combinedClickable(enabled = app.third, onClick = { onLaunch(packageName) }, onLongClick = { onRemove(packageName) }),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Image(app.second.toBitmap(96, 96).asImageBitmap(), contentDescription = app.first, modifier = Modifier.size(58.dp))
             Spacer(Modifier.height(6.dp))
