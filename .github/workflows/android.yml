@@ -57,7 +57,14 @@ jobs:
             adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
             adb -s emulator-5554 install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
             adb -s emulator-5554 shell pm list instrumentation || exit 1
-            timeout 2100s adb -s emulator-5554 shell am instrument -w -r com.duospace.test/androidx.test.runner.AndroidJUnitRunner > /tmp/duospace-instrumentation.log 2>&1; instrument_status=$?; cat /tmp/duospace-instrumentation.log; adb -s emulator-5554 logcat -d -t 4000 > /tmp/duospace-logcat.log; tail -n 250 /tmp/duospace-logcat.log; test "$instrument_status" -eq 0 || exit 1
+            adb -s emulator-5554 logcat -c
+            adb -s emulator-5554 logcat -v threadtime > /tmp/duospace-live-logcat.log 2>&1 &
+            logcat_pid=$!
+            timeout 2100s adb -s emulator-5554 shell am instrument -w -r com.duospace.test/androidx.test.runner.AndroidJUnitRunner > /tmp/duospace-instrumentation.log 2>&1; instrument_status=$?
+            kill "$logcat_pid" 2>/dev/null || true
+            cat /tmp/duospace-instrumentation.log
+            tail -n 400 /tmp/duospace-live-logcat.log
+            test "$instrument_status" -eq 0 || exit 1
             grep -Eq 'OK [(][0-9]+ tests?[)]' /tmp/duospace-instrumentation.log || { echo "Instrumentation runner did not report a passing test suite."; exit 1; }
       - name: Upload instrumentation test reports
         if: always()
