@@ -32,6 +32,8 @@ jobs:
         run: gradle assembleDebug
       - name: Run JVM unit tests
         run: gradle testDebugUnitTest
+      - name: Build instrumentation APK
+        run: gradle assembleDebugAndroidTest
       - name: Run Android instrumentation tests
         timeout-minutes: 15
         env:
@@ -42,16 +44,29 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          cores: 4
+          cores: 2
           ram-size: 2048M
           heap-size: 512M
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu off -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
+            set -euo pipefail
             adb devices -l
+            adb -s emulator-5554 wait-for-device
             adb -s emulator-5554 shell getprop sys.boot_completed
-            gradle --no-daemon --stacktrace --info connectedDebugAndroidTest
+            adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk
+            adb -s emulator-5554 install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb -s emulator-5554 shell pm list instrumentation
+            test_output="$(adb -s emulator-5554 shell am instrument -w -r com.duospace.test/androidx.test.runner.AndroidJUnitRunner 2>&1)" || {
+              printf '%s\\n' "$test_output"
+              exit 1
+            }
+            printf '%s\\n' "$test_output"
+            printf '%s\\n' "$test_output" | grep -Eq 'OK \\([0-9]+ tests?\\)' || {
+              echo "Instrumentation runner did not report a passing test suite."
+              exit 1
+            }
       - name: Upload instrumentation test reports
         if: always()
         uses: actions/upload-artifact@v4
