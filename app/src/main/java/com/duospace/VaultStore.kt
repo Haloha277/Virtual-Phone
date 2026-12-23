@@ -118,9 +118,15 @@ class VaultStore(context: Context) {
 
         // Read-only compatibility for files created by the early 0.1.0 format.
         val legacy = directory.listFiles()?.filter { it.isFile && it.name.endsWith(".vault") }
-            ?.map { file ->
-                VaultEntry(file.name, file.name.substringAfter('_').removeSuffix(".vault"), file.length(),
-                    "application/octet-stream")
+            ?.mapNotNull { file ->
+                runCatching {
+                    // Legacy entries report ciphertext size on disk. Backups must
+                    // store the decrypted payload length because the archive streams
+                    // plaintext into its authenticated record.
+                    val plainSize = readLegacy(file.name).size.toLong()
+                    VaultEntry(file.name, file.name.substringAfter('_').removeSuffix(".vault"), plainSize,
+                        "application/octet-stream")
+                }.getOrNull()
             }.orEmpty()
 
         return (modern + legacy).sortedByDescending { entry ->

@@ -17,7 +17,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -32,18 +32,49 @@ jobs:
         run: gradle assembleDebug
       - name: Run JVM unit tests
         run: gradle testDebugUnitTest
+      - name: Build instrumentation APK
+        run: gradle assembleDebugAndroidTest
+      - name: Stop Gradle daemons before emulator boot
+        run: gradle --stop
       - name: Run Android instrumentation tests
+        timeout-minutes: 45
         env:
           ANDROID_I_WANT_MY_TCG: 'yes'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
-          profile: pixel_6
+          profile: pixel_2
+          cores: 4
+          emulator-boot-timeout: 1200
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: gradle connectedDebugAndroidTest
+          script: |
+            adb devices -l || exit 1
+            adb -s emulator-5554 wait-for-device || exit 1
+            adb -s emulator-5554 shell getprop sys.boot_completed || exit 1
+            timeout 120s adb -s emulator-5554 install --no-streaming -r app/build/outputs/apk/debug/app-debug.apk || exit 1
+            adb -s emulator-5554 shell settings put global verifier_verify_adb_installs 0 || true
+            adb -s emulator-5554 shell settings put global package_verifier_enable 0 || true
+            if ! timeout 120s adb -s emulator-5554 install --no-streaming -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk; then sleep 10; timeout 120s adb -s emulator-5554 install --no-streaming -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1; fi
+            adb -s emulator-5554 shell pm list instrumentation || exit 1
+            adb -s emulator-5554 logcat -c
+            adb -s emulator-5554 logcat -c
+            timeout 300s adb -s emulator-5554 shell am instrument -w -r -e log true com.duospace.test/androidx.test.runner.AndroidJUnitRunner > /tmp/duospace-instrumentation.log 2>&1 || true
+            cat /tmp/duospace-instrumentation.log
+            adb -s emulator-5554 logcat -d -t 4000 > /tmp/duospace-live-logcat.log || true
+            tail -n 400 /tmp/duospace-live-logcat.log || true
+            sh -c 'expected_tests=$(sed -n "s/^INSTRUMENTATION_STATUS: numtests=//p" /tmp/duospace-instrumentation.log | head -n 1); passed_tests=$(grep -c "^INSTRUMENTATION_STATUS_CODE: 0$" /tmp/duospace-instrumentation.log || true); grep -q "^INSTRUMENTATION_CODE: -1$" /tmp/duospace-instrumentation.log || { echo "Instrumentation runner did not report successful completion."; exit 1; }; test "$passed_tests" -eq "$expected_tests" || { echo "Expected $expected_tests passing tests, got $passed_tests."; exit 1; }'
+      - name: Upload instrumentation test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DuoSpace-instrumentation-reports
+          path: |
+            app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/
+          if-no-files-found: ignore
       - name: Upload APK
         if: always() && steps.build-apk.outcome == 'success'
         uses: actions/upload-artifact@v4

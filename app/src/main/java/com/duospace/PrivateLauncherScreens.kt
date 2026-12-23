@@ -3,6 +3,7 @@ package com.duospace
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -119,6 +120,7 @@ fun PrivateLauncherHomeScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FavoritePackageShortcut(packageName: String, onLaunch: (String) -> Unit, onRemove: (String) -> Unit) {
     val context = LocalContext.current
