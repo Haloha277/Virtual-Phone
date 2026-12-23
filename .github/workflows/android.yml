@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: android-ci-${{ github.ref }}-${{ github.run_id }}
+  group: android-ci-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -54,10 +54,10 @@ jobs:
             adb devices -l || exit 1
             adb -s emulator-5554 wait-for-device || exit 1
             adb -s emulator-5554 shell getprop sys.boot_completed || exit 1
-            adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
+            timeout 120s adb -s emulator-5554 install --no-streaming -r app/build/outputs/apk/debug/app-debug.apk || exit 1
             adb -s emulator-5554 shell settings put global verifier_verify_adb_installs 0 || true
             adb -s emulator-5554 shell settings put global package_verifier_enable 0 || true
-            if ! adb -s emulator-5554 install --no-streaming -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk; then sleep 10; adb -s emulator-5554 install --no-streaming -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1; fi
+            if ! timeout 120s adb -s emulator-5554 install --no-streaming -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk; then sleep 10; timeout 120s adb -s emulator-5554 install --no-streaming -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1; fi
             adb -s emulator-5554 shell pm list instrumentation || exit 1
             adb -s emulator-5554 logcat -c
             adb -s emulator-5554 logcat -v threadtime > /tmp/duospace-live-logcat.log 2>&1 &
