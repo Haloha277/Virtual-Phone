@@ -64,7 +64,6 @@ jobs:
             kill "$logcat_pid" 2>/dev/null || true
             cat /tmp/duospace-instrumentation.log
             tail -n 400 /tmp/duospace-live-logcat.log
-            test "$instrument_status" -eq 0 || exit 1
             expected_tests=$(sed -n 's/^INSTRUMENTATION_STATUS: numtests=//p' /tmp/duospace-instrumentation.log | head -n 1)
             passed_tests=$(grep -c '^INSTRUMENTATION_STATUS_CODE: 0$' /tmp/duospace-instrumentation.log || true)
             grep -q '^INSTRUMENTATION_CODE: -1$' /tmp/duospace-instrumentation.log || { echo "Instrumentation runner did not report successful completion."; exit 1; }
