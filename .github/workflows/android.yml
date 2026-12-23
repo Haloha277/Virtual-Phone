@@ -60,16 +60,12 @@ jobs:
             if ! timeout 120s adb -s emulator-5554 install --no-streaming -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk; then sleep 10; timeout 120s adb -s emulator-5554 install --no-streaming -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1; fi
             adb -s emulator-5554 shell pm list instrumentation || exit 1
             adb -s emulator-5554 logcat -c
-            adb -s emulator-5554 logcat -v threadtime > /tmp/duospace-live-logcat.log 2>&1 &
-            logcat_pid=$!
-            timeout 300s adb -s emulator-5554 shell am instrument -w -r -e log true com.duospace.test/androidx.test.runner.AndroidJUnitRunner > /tmp/duospace-instrumentation.log 2>&1; instrument_status=$?
-            kill "$logcat_pid" 2>/dev/null || true
+            adb -s emulator-5554 logcat -c
+            timeout 300s adb -s emulator-5554 shell am instrument -w -r -e log true com.duospace.test/androidx.test.runner.AndroidJUnitRunner > /tmp/duospace-instrumentation.log 2>&1 || true
             cat /tmp/duospace-instrumentation.log
-            tail -n 400 /tmp/duospace-live-logcat.log
-            expected_tests=$(sed -n 's/^INSTRUMENTATION_STATUS: numtests=//p' /tmp/duospace-instrumentation.log | head -n 1)
-            passed_tests=$(grep -c '^INSTRUMENTATION_STATUS_CODE: 0$' /tmp/duospace-instrumentation.log || true)
-            grep -q '^INSTRUMENTATION_CODE: -1$' /tmp/duospace-instrumentation.log || { echo "Instrumentation runner did not report successful completion."; exit 1; }
-            test "$passed_tests" -eq "$expected_tests" || { echo "Expected $expected_tests passing tests, got $passed_tests."; exit 1; }
+            adb -s emulator-5554 logcat -d -t 4000 > /tmp/duospace-live-logcat.log || true
+            tail -n 400 /tmp/duospace-live-logcat.log || true
+            sh -c 'expected_tests=$(sed -n "s/^INSTRUMENTATION_STATUS: numtests=//p" /tmp/duospace-instrumentation.log | head -n 1); passed_tests=$(grep -c "^INSTRUMENTATION_STATUS_CODE: 0$" /tmp/duospace-instrumentation.log || true); grep -q "^INSTRUMENTATION_CODE: -1$" /tmp/duospace-instrumentation.log || { echo "Instrumentation runner did not report successful completion."; exit 1; }; test "$passed_tests" -eq "$expected_tests" || { echo "Expected $expected_tests passing tests, got $passed_tests."; exit 1; }'
       - name: Upload instrumentation test reports
         if: always()
         uses: actions/upload-artifact@v4
