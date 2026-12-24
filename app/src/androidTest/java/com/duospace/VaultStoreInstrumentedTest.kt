@@ -125,7 +125,7 @@ class VaultStoreInstrumentedTest {
                     store.restoreEncryptedBackup(ByteArrayInputStream(backup.toByteArray()), wrongPassphrase)
                 }
             } finally {
-                assertArrayEquals(CharArray(wrongPassphrase.size) { '\\u0000' }, wrongPassphrase)
+                assertArrayEquals(CharArray(wrongPassphrase.size) { '\u0000' }, wrongPassphrase)
                 (store.list().map { it.id }.toSet() - existingIds).forEach { store.delete(it) }
             }
             assertEquals(existingIds, store.list().map { it.id }.toSet())
