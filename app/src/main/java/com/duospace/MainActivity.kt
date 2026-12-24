@@ -102,6 +102,7 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
     var pendingBackupPassphrase by remember { mutableStateOf("") }
     val preferences = remember { context.getSharedPreferences("duospace_preferences", android.content.Context.MODE_PRIVATE) }
     var notificationsEnabled by remember { mutableStateOf(preferences.getBoolean("private_notifications", false)) }
+    var lockTimeoutMs by remember { mutableStateOf(preferences.getLong("lock_timeout_ms", LockTimeoutPolicy.IMMEDIATE)) }
     var message by remember { mutableStateOf<String?>(null) }
     var pendingMoveUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -114,16 +115,24 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
         entries = withContext(Dispatchers.IO) { store.items() }
     }
     var unlocked by remember { mutableStateOf(false) }
+    var backgroundedAtMs by remember { mutableStateOf<Long?>(null) }
     var previewNote by remember { mutableStateOf<Pair<String, String>?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
-                unlocked = false
+                backgroundedAtMs = android.os.SystemClock.elapsedRealtime()
+                if (lockTimeoutMs == LockTimeoutPolicy.IMMEDIATE) unlocked = false
                 previewNote = null
             }
             if (event == Lifecycle.Event.ON_RESUME) {
                 profileOwner = profileController.isProfileOwner()
+                if (unlocked && LockTimeoutPolicy.shouldLock(
+                        lockTimeoutMs, backgroundedAtMs, android.os.SystemClock.elapsedRealtime()
+                    )) {
+                    unlocked = false
+                }
+                backgroundedAtMs = null
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -540,6 +549,11 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
                             backupRestoreLauncher.launch(arrayOf("application/vnd.duospace.backup", "application/octet-stream", "*/*"))
                         },
                         notificationsEnabled = notificationsEnabled,
+                        lockTimeoutMs = lockTimeoutMs,
+                        onLockTimeoutChange = { timeout ->
+                            lockTimeoutMs = timeout
+                            preferences.edit().putLong("lock_timeout_ms", timeout).apply()
+                        },
                         onNotificationsToggle = { enabled ->
                             if (enabled && android.os.Build.VERSION.SDK_INT >= 33) {
                                 notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -548,7 +562,7 @@ private fun DuoSpaceApp(incomingShareUris: List<Uri>, incomingShareText: String?
                                 preferences.edit().putBoolean("private_notifications", enabled).apply()
                             }
                         },
-                        onLock = { previewNote = null; unlocked = false }
+                        onLock = { previewNote = null; backgroundedAtMs = null; unlocked = false }
                     )
                     }
                 }
