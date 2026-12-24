@@ -16,7 +16,8 @@
 - [x] GitHub Actions build and test workflow.
 
 ## Remaining validation / follow-up work
-- [ ] Complete app catalog that discovers primary-profile launchable apps and adds eligible packages to the Work Profile.
+- [x] Show and launch apps already installed in the current Work Profile using Android LauncherApps.
+- [ ] Discover eligible primary-profile apps and provide cross-profile installation UX where Android affiliation and policy rules allow it.
 - [ ] Add profile pause/resume and managed-profile state controls with OEM validation.
 - [ ] Validate provisioning on Android 12–current and iQOO/Funtouch OS; verify cancellation and recovery.
 - [ ] Verify encrypted backup round-trip, wrong passphrase, damaged archive, large files, and low-storage behavior on physical devices.
