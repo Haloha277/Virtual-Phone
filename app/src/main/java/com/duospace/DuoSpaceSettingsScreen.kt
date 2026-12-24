@@ -87,6 +87,8 @@ fun DuoSpaceSettingsScreen(
             )
         }
 
+        WorkProfileAppsSection(profileOwner = profileOwner)
+
         Spacer(Modifier.height(22.dp))
         GroupTitle("BACKUP & RESTORE")
         Column(Modifier.fillMaxWidth().background(SettingsPanel, RoundedCornerShape(18.dp)).padding(16.dp)) {

@@ -16,8 +16,10 @@
 - [x] GitHub Actions build and test workflow.
 
 ## Remaining validation / follow-up work
-- [ ] Complete app catalog that discovers primary-profile launchable apps and adds eligible packages to the Work Profile.
-- [ ] Add profile pause/resume and managed-profile state controls with OEM validation.
+- [x] Show and launch apps already installed in the current Work Profile using Android LauncherApps.
+- [x] Add a package-name install-existing action gated by Android's affiliated-profile-owner check.
+- [ ] Build a parent-profile app catalog and cross-profile install UX only for devices where Android exposes the required profile visibility and policy privileges.
+- [ ] Add profile pause/resume through a supported system-mediated flow; ordinary apps cannot directly toggle quiet mode unless they are the foreground default launcher or hold privileged permissions.
 - [ ] Validate provisioning on Android 12–current and iQOO/Funtouch OS; verify cancellation and recovery.
 - [ ] Verify encrypted backup round-trip, wrong passphrase, damaged archive, large files, and low-storage behavior on physical devices.
 - [x] Add configurable lock timeout (immediate, 30 seconds, 1 minute, or 5 minutes); app PIN remains deferred pending threat-model review.
