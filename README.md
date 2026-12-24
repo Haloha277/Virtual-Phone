@@ -3,7 +3,7 @@
 A native Android private-space companion built with Kotlin and Jetpack Compose.
 
 ## Current release scope
-- Device credential / biometric unlock with app lifecycle locking.
+- Device credential / biometric unlock with configurable background lock timeout (immediate, 30 seconds, 1 minute, or 5 minutes).
 - AES-256-GCM encrypted vault backed by Android Keystore, including encrypted names and MIME metadata.
 - Secure notes, file search, import, export, delete, and Android share-sheet import for one or multiple files.
 - Portable encrypted vault backup and restore. Backup encryption uses PBKDF2-HMAC-SHA256 (310,000 iterations) to derive an AES-256-GCM key from a user passphrase. The archive can be restored on another installation; the local Keystore key is not exported.
