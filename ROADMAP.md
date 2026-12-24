@@ -20,7 +20,7 @@
 - [ ] Add profile pause/resume and managed-profile state controls with OEM validation.
 - [ ] Validate provisioning on Android 12–current and iQOO/Funtouch OS; verify cancellation and recovery.
 - [ ] Verify encrypted backup round-trip, wrong passphrase, damaged archive, large files, and low-storage behavior on physical devices.
-- [ ] Add configurable lock timeout and optional app PIN after threat-model review.
+- [x] Add configurable lock timeout (immediate, 30 seconds, 1 minute, or 5 minutes); app PIN remains deferred pending threat-model review.
 - [ ] Add release signing configuration and produce a signed release APK/AAB.
 - [ ] Complete accessibility, font-scaling, localization, and low-memory testing.
 - [ ] Test WireGuard with a trusted endpoint on physical devices.
