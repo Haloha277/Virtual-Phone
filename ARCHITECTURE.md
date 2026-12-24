@@ -11,6 +11,7 @@ DuoSpace is a protected Android companion app with an encrypted local vault and 
 - Profile integration: WorkProfileController, DeviceAdminReceiver, provisioning-mode activity, and admin-compliance activity. No device-wide restrictions are silently applied.
 - Network: WireGuard userspace engine through Android VpnService.
 - Platform bridges: Storage Access Framework, Android share sheet, NotificationManager, BiometricPrompt.
+- Session security: configurable background lock timeout evaluated with Android's monotonic elapsed-realtime clock; immediate lock is the default and missing timestamps fail closed.
 
 ## Backup safety
 The portable backup includes only vault files and metadata. It excludes Work Profile app data, authentication sessions, VPN credentials, and Android system profile state. Restore adds entries and rolls back entries created by the restore operation if decryption or validation fails. The user controls the passphrase; DuoSpace cannot recover it. The passphrase is not stored by the app.
