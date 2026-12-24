@@ -112,15 +112,23 @@ class VaultStoreInstrumentedTest {
     }
 
     @Test
-    fun encryptedBackupRejectsWrongPassphrase() {
+    fun wrongPassphraseDoesNotChangeVaultAndIsClearedFromMemory() {
         val store = VaultStore(context)
         val id = store.add("backup-protected.txt", "secret backup".toByteArray())
         val backup = java.io.ByteArrayOutputStream()
         try {
             store.exportEncryptedBackup(backup, "correct horse battery".toCharArray())
-            assertThrows(Exception::class.java) {
-                store.restoreEncryptedBackup(ByteArrayInputStream(backup.toByteArray()), "incorrect passphrase".toCharArray())
+            val existingIds = store.list().map { it.id }.toSet()
+            val wrongPassphrase = "incorrect passphrase".toCharArray()
+            try {
+                assertThrows(IllegalArgumentException::class.java) {
+                    store.restoreEncryptedBackup(ByteArrayInputStream(backup.toByteArray()), wrongPassphrase)
+                }
+            } finally {
+                assertArrayEquals(CharArray(wrongPassphrase.size) { '\\u0000' }, wrongPassphrase)
+                (store.list().map { it.id }.toSet() - existingIds).forEach { store.delete(it) }
             }
+            assertEquals(existingIds, store.list().map { it.id }.toSet())
         } finally { store.delete(id) }
     }
 
