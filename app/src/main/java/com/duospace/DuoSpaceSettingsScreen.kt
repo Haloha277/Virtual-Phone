@@ -32,6 +32,8 @@ fun DuoSpaceSettingsScreen(
     onCreateBackup: (String) -> Unit,
     onRestoreBackup: (String) -> Unit,
     notificationsEnabled: Boolean,
+    lockTimeoutMs: Long,
+    onLockTimeoutChange: (Long) -> Unit,
     onNotificationsToggle: (Boolean) -> Unit,
     onLock: () -> Unit
 ) {
@@ -47,6 +49,7 @@ fun DuoSpaceSettingsScreen(
 
         GroupTitle("SECURITY")
         ActionRow("Lock DuoSpace", "End this session and require authentication", Icons.Rounded.Lock, onLock)
+        LockTimeoutRow(lockTimeoutMs, onLockTimeoutChange)
         ToggleRow("Private notifications", "Generic alerts only; private content stays hidden",
             notificationsEnabled, onNotificationsToggle)
 
@@ -226,6 +229,49 @@ private fun ToggleRow(
             Text(subtitle, color = SettingsInk, fontSize = 12.sp)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+    Spacer(Modifier.height(10.dp))
+}
+
+
+@Composable
+private fun LockTimeoutRow(
+    selectedMillis: Long,
+    onSelected: (Long) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selected = LockTimeoutPolicy.options.firstOrNull { it.millis == selectedMillis }
+        ?: LockTimeoutPolicy.options.first()
+    Box(
+        Modifier.fillMaxWidth().background(SettingsPanel, RoundedCornerShape(18.dp))
+            .clickable { expanded = true }.padding(16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Lock when leaving DuoSpace", fontWeight = FontWeight.Medium)
+                Text(
+                    "Current: ${selected.label}. The app locks automatically when you return after this period.",
+                    color = SettingsInk, fontSize = 12.sp
+                )
+            }
+            Icon(Icons.Rounded.ExpandMore, null, tint = SettingsInk)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            LockTimeoutPolicy.options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label) },
+                    onClick = {
+                        onSelected(option.millis)
+                        expanded = false
+                    },
+                    trailingIcon = {
+                        if (option.millis == selectedMillis) {
+                            Icon(Icons.Rounded.Check, null, tint = SettingsPurple)
+                        }
+                    }
+                )
+            }
+        }
     }
     Spacer(Modifier.height(10.dp))
 }
